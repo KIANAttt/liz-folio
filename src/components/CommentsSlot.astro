@@ -1,0 +1,110 @@
+---
+import { SITE } from '@/config/site';
+
+interface Props {
+  slug: string;
+}
+
+const { slug } = Astro.props;
+const { enabled, repo, repoId, category, categoryId, mapping, lang } = SITE.comments;
+const configured = Boolean(enabled && repo && repoId && categoryId);
+---
+
+{(configured || import.meta.env.DEV) && (
+<section id="comments" class="w-full px-4 sm:px-8 pt-2 pb-14 sm:pb-16">
+  <div class="max-w-[720px] mx-auto border-t border-hairline/80 pt-10">
+    <div class="flex items-center justify-between gap-4 mb-5">
+      <span class="ui-kicker">讨论</span>
+      <span class="ui-status-pill" data-status={configured ? 'active' : 'standby'}>
+        <span class="ui-status-dot" aria-hidden="true"></span>
+        <span>{configured ? 'GISCUS' : 'DEV ONLY · 未配置'}</span>
+      </span>
+    </div>
+
+    {
+      configured ? (
+        <div
+          data-giscus-mount
+          data-repo={repo}
+          data-repo-id={repoId}
+          data-category={category}
+          data-category-id={categoryId}
+          data-mapping={mapping}
+          data-term={slug}
+          data-lang={lang}
+          class="min-h-[120px]"
+        />
+      ) : (
+        <div class="ui-card ui-card--flat px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="space-y-1">
+            <div class="text-[13.5px] font-medium text-ink">评论区插槽已就绪</div>
+            <p class="text-[12.5px] leading-relaxed text-muted">
+              在 <code class="font-mono text-[11.5px] px-1.5 py-0.5 bg-code-bg border border-hairline/80 rounded-[4px] text-ink-secondary">src/config/site.ts</code> 中开启 <code class="font-mono text-[11.5px] px-1.5 py-0.5 bg-code-bg border border-hairline/80 rounded-[4px] text-ink-secondary">comments.enabled = true</code> 并填入 Giscus 参数即可启用，自动同步亮暗主题。
+            </p>
+          </div>
+          <span class="ui-chip ui-chip--static shrink-0 self-start sm:self-center">
+            {slug}
+          </span>
+        </div>
+      )
+    }
+  </div>
+</section>
+)}
+
+<script>
+  let giscusCleanup: (() => void) | null = null;
+
+  function resolveGiscusTheme(): string {
+    return document.documentElement.classList.contains('dark') ? 'dark_dimmed' : 'light';
+  }
+
+  function mountGiscus() {
+    giscusCleanup?.();
+    const mount = document.querySelector<HTMLElement>('[data-giscus-mount]');
+    if (!mount) return;
+
+    const ac = new AbortController();
+    const { signal } = ac;
+
+    mount.replaceChildren();
+    const script = document.createElement('script');
+    script.src = 'https://giscus.app/client.js';
+    script.async = true;
+    script.crossOrigin = 'anonymous';
+    script.setAttribute('data-repo', mount.dataset.repo || '');
+    script.setAttribute('data-repo-id', mount.dataset.repoId || '');
+    script.setAttribute('data-category', mount.dataset.category || '');
+    script.setAttribute('data-category-id', mount.dataset.categoryId || '');
+    script.setAttribute('data-mapping', mount.dataset.mapping || 'specific');
+    script.setAttribute('data-term', mount.dataset.term || '');
+    script.setAttribute('data-strict', '0');
+    script.setAttribute('data-reactions-enabled', '1');
+    script.setAttribute('data-emit-metadata', '0');
+    script.setAttribute('data-input-position', 'top');
+    script.setAttribute('data-theme', resolveGiscusTheme());
+    script.setAttribute('data-lang', mount.dataset.lang || 'zh-CN');
+    script.setAttribute('data-loading', 'lazy');
+    mount.appendChild(script);
+
+    window.addEventListener(
+      'archive:theme-change',
+      () => {
+        const iframe = mount.querySelector<HTMLIFrameElement>('iframe.giscus-frame');
+        iframe?.contentWindow?.postMessage(
+          { giscus: { setConfig: { theme: resolveGiscusTheme() } } },
+          'https://giscus.app'
+        );
+      },
+      { signal }
+    );
+
+    giscusCleanup = () => ac.abort();
+  }
+
+  document.addEventListener('astro:page-load', mountGiscus);
+  document.addEventListener('astro:before-swap', () => {
+    giscusCleanup?.();
+    giscusCleanup = null;
+  });
+</script>

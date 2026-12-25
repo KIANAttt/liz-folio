@@ -1,0 +1,63 @@
+---
+title: "信贷风控评分卡 C/S 系统架构：PySpark、GBDT 与 SHAP 归因实践"
+subtitle: "从 15 万条违约样本的数据处理、PDO 300–900 评分映射，到 FastAPI 与双端桌面客户端落地"
+trackId: "DOC. 08"
+side: "A"
+category: "systems"
+series: "数据与风控工程"
+seriesOrder: 1
+pubDate: 2026-12-10
+readingMinutes: 13
+tags: ["PySpark", "XGBoost", "SHAP", "FastAPI"]
+summary: "拆解 credit-risk-scorecard-system 的端到端实现：基于 PySpark 特征工程、SMOTE 样本均衡、XGBoost/LightGBM 建模与 SHAP 归因，配合 FastAPI 与双 Tkinter 客户端完成违约预警闭环。"
+counterStamp: "0758"
+featured: false
+draft: false
+---
+import Callout from '@/components/mdx/Callout.astro';
+import MarginNote from '@/components/mdx/MarginNote.astro';
+
+在信贷风控场景里，模型「跑出高 AUC」只是第一步——业务员需要一个直观可比的信用分（例如 `300–900` 分），风控与合规需要解释「为什么这笔申请被判定为高风险」，而管理员需要一条能复用算法代码的完整训练部署通道。[credit-risk-scorecard-system](https://github.com/KIANAttt/credit-risk-scorecard-system) 正是围绕这三类需求构建的端到端 C/S 架构实践。
+
+## 数据基础与核心问题
+
+离线数据采用 Kaggle 公开的 **Give Me Some Credit** 数据集（`cs-training.csv`，共 **150,000 条**样本），目标变量 `SeriousDlqin2yrs` 表示借款人两年内是否发生严重逾期。核心特征覆盖了信贷评估的几个典型维度：
+
+- 额度与负债：`RevolvingUtilizationOfUnsecuredLines`、`DebtRatio`、`MonthlyIncome`
+- 历史逾期频次：`NumberOfTime30-59DaysPastDueNotWorse`、`NumberOfTime60-89DaysPastDueNotWorse`、`NumberOfTimes90DaysLate`
+- 账户与家庭结构：`age`、`NumberOfOpenCreditLinesAndLoans`、`NumberRealEstateLoansOrLines`、`NumberOfDependents`
+
+针对金融违约数据中常见的缺失值、极端异常值与类别不平衡，离线管道通过 **PySpark 3.5+** 完成分布式加载、清洗与衍生特征构造，再结合 **imbalanced-learn（SMOTE）** 做样本重平衡与标准化处理。
+
+## 建模对比、评估与 PDO 评分卡映射
+
+系统在 `src/` 算法核心包中统一封装了数据清洗、特征工程、模型工厂、评估与评分卡转换逻辑，使 **Jupyter Notebook 离线研究** 与 **FastAPI 后台管理服务** 共享同一套实现：<MarginNote id="1">项目中的 `notebooks/` 按 `01_数据探索与清洗` → `06_SHAP归因分析` 编号串联，适合快速复现实验；`app/services/` 直接调用相同的 `src/` 算法包，避免了研究代码与服务代码出现双份口径。</MarginNote>
+
+1. **多模型对比与交叉验证**：基于 Scikit-learn 1.4+、XGBoost 2.0+、LightGBM 4.0+ 训练并持久化 `.joblib` 模型。
+2. **风控核心指标**：除 Precision / Recall / F1 外，重点使用 **AUC**（整体区分能力）与 **KS**（好坏客户累计分布的最大差异）评估模型表现。
+3. **PDO 评分卡转换**：利用经典 PDO（Points to Double the Odds）公式，将模型输出的违约概率平滑映射至直观的 **300–900 分**信用评分，便于业务侧设定分层阈值与授信规则。
+
+## 可解释性：为什么风控系统离不开 SHAP
+
+集成树模型虽然拟合能力强，但在风控评审中「黑箱高分」很难说服业务与审核人员。项目引入 **SHAP 0.45+** 作为归因层（`src/explainability/` 与 `06_SHAP归因分析.ipynb`），提供两类视角：
+
+- **全局归因**：观察哪些特征（如近期逾期次数、循环额度利用率）在整体样本上主导违约风险。
+- **局部归因**：拆解单笔客户申请中，各个特征分别是把信用分向上拉升还是向下拖累，让风险预警输出不再只是一个孤立的概率值。
+
+## 服务化与双端 C/S 架构
+
+为了让算法真正跑成一套可演示、可交互的系统，应用层拆分为后端 API 与两套职责分离的 Tkinter 桌面客户端：
+
+| 组件 | 入口文件 | 核心职责 |
+| :--- | :--- | :--- |
+| **FastAPI 后端服务** | `app/main.py` | 提供预测、客户查询、历史记录、数据导出与后台管理 REST API；使用 `SQLAlchemy 2.0 + SQLite` 持久化，并通过 `BackgroundTasks` 异步执行模型训练 |
+| **前台业务客户端** | `client/main.py` | 面向业务员：录入客户特征、调用推理接口获取 300–900 分信用评分与风险预警、查阅历史预测记录 |
+| **后台管理客户端** | `admin_client.py` | 面向管理员：串行完成数据上传、清洗、特征工程、模型训练与热部署全流程 |
+
+<Callout type="tip" title="研究与工程共用一套配置">
+全局路径、超参数与搜索空间统一收口在 `config/config.yaml` 与 `config/settings.py`。无论从 `admin_client.py` 触发异步训练，还是在 Jupyter Lab 里顺序跑完 6 份 Notebook，底层产出的模型文件、评分卡结果和评估报告都遵循同一套目录契约（`output/models`、`output/figures`、`output/reports`、`output/scores`）。
+</Callout>
+
+## 复盘与边界
+
+作为一个基于单机 SQLite 与 Tkinter 的独立工程原型，这套架构清晰呈现了「数据清洗 → 特征工程 → 集成建模 → 评分卡映射 → SHAP 归因 → API 部署」的完整闭环。若面向真实生产风控场景，还需要进一步补齐线上特征漂移监控、模型版本灰度回滚以及更严格的数据权限与审计日志。

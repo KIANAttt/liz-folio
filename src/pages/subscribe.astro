@@ -1,0 +1,78 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import CassetteSubscribe from '@/components/subscribe/CassetteSubscribe.astro';
+import { SITE, getWritingCategoryMeta } from '@/config/site';
+import { estimateReadingMinutes } from '@/lib/reading-time';
+
+const recentEssays = (await getCollection('writing', ({ data }) => !data.draft))
+  .sort((a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf())
+  .slice(0, 4);
+
+const formatDate = (d: Date) => d.toISOString().slice(0, 10);
+---
+
+<BaseLayout
+  title={`订阅更新 — ${SITE.brand}`}
+  description="通过标准 RSS 订阅 Liz Folio 的最新技术文章、项目复盘与学习手记。"
+>
+  <div class="max-w-[780px] mx-auto px-4 sm:px-8 pb-20">
+    <section class="ui-page-header" data-reveal="subtle">
+      <div class="ui-kicker mb-3">
+        <span class="ui-kicker-dot" aria-hidden="true"></span>
+        <span>SUBSCRIBE</span>
+      </div>
+      <h1 class="ui-page-title">订阅更新</h1>
+      <p class="ui-page-lead mt-3 [text-wrap:pretty]">
+        通过标准 RSS 订阅本站最新技术文章、项目复盘与学习手记。
+      </p>
+    </section>
+
+    <div data-reveal="subtle">
+      <CassetteSubscribe variant="full" />
+    </div>
+
+    {recentEssays.length > 0 && (
+      <section class="mt-14" data-reveal="subtle">
+        <div class="flex items-center justify-between gap-3 pb-3">
+          <span class="ui-section-title">往期文章</span>
+          <a href="/writing" class="ui-action-link">
+            <span>全部文章</span>
+            <span class="ui-action-arr" aria-hidden="true">→</span>
+          </a>
+        </div>
+        <div class="h-px bg-hairline/80 w-full"></div>
+        <div class="divide-y divide-hairline/75">
+          {recentEssays.map((entry, idx) => {
+            const code = entry.data.trackId || String(idx + 1).padStart(2, '0');
+            const mins = estimateReadingMinutes(entry.body, entry.data.readingMinutes);
+            const cat = getWritingCategoryMeta(entry.data.category);
+            return (
+              <a
+                href={`/writing/${entry.id}`}
+                class="py-4 flex items-baseline justify-between gap-4 group hover:bg-active-row/60 px-2.5 -mx-2.5 rounded-[8px] transition-colors"
+              >
+                <div class="flex items-baseline gap-3 min-w-0">
+                  <span class="font-mono text-[11.5px] text-faint group-hover:text-accent tabular-nums shrink-0">
+                    {code}
+                  </span>
+                  <div class="min-w-0">
+                    <div class="text-[14.5px] font-medium text-ink group-hover:text-accent transition-colors truncate">
+                      {entry.data.title}
+                    </div>
+                    <div class="font-mono text-[10.5px] text-muted mt-0.5">
+                      {cat.label} · {mins} 分钟
+                    </div>
+                  </div>
+                </div>
+                <span class="font-mono text-[11px] text-faint tabular-nums shrink-0">
+                  {formatDate(entry.data.pubDate)}
+                </span>
+              </a>
+            );
+          })}
+        </div>
+      </section>
+    )}
+  </div>
+</BaseLayout>

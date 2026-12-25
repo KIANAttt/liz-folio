@@ -1,0 +1,54 @@
+---
+interface Props {
+  id: string;
+}
+
+const { id } = Astro.props;
+---
+
+<span class="margin-note-wrap inline">
+  <button
+    type="button"
+    data-mn-toggle={id}
+    aria-expanded="false"
+    aria-controls={`mn-body-${id}`}
+    class="inline-flex items-center justify-center font-mono text-[10px] font-medium px-1.5 py-0 mx-0.5 rounded-full border border-hairline bg-surface text-muted align-super leading-[1.4] cursor-pointer hover:border-border-strong hover:text-ink transition-colors"
+    title="点击展开或收起注解"
+  >
+    {id}
+  </button>
+  <span
+    id={`mn-body-${id}`}
+    data-mn-body={id}
+    class="hidden my-3.5 px-4 py-3 rounded-[10px] border border-hairline/90 border-l-2 border-l-accent bg-surface/85 text-[13.5px] leading-[1.75] text-ink-secondary"
+  >
+    <span class="font-mono text-[10.5px] font-medium tracking-[0.06em] uppercase text-muted mr-2">NOTE {id}</span>
+    <slot />
+  </span>
+</span>
+
+<script>
+  import { playSound } from '@/lib/sound';
+
+  function bindMarginNotes() {
+    document.querySelectorAll<HTMLButtonElement>('[data-mn-toggle]').forEach((btn) => {
+      if (btn.dataset.bound === '1') return;
+      btn.dataset.bound = '1';
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.mnToggle;
+        const body = document.getElementById(`mn-body-${id}`);
+        if (!body) return;
+        const isHidden = body.classList.contains('hidden');
+        body.classList.toggle('hidden', !isHidden);
+        body.classList.toggle('block', isHidden);
+        btn.setAttribute('aria-expanded', String(isHidden));
+        btn.classList.toggle('bg-ink', isHidden);
+        btn.classList.toggle('text-ink-inverse', isHidden);
+        btn.classList.toggle('border-transparent', isHidden);
+        playSound('click');
+      });
+    });
+  }
+
+  document.addEventListener('astro:page-load', bindMarginNotes);
+</script>

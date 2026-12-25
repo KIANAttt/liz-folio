@@ -1,0 +1,13 @@
+---
+logId: "LOG. 05"
+title: "Bilibili MindPin 拆出 packages/core：先把 SQLite WAL 与受控同步跑稳"
+date: 2026-12-21
+coords: "UTC+8 · NODE-07"
+mood: "BUILDING"
+tags: ["MindPin", "SQLite", "Obsidian"]
+draft: false
+---
+
+把视频学习伴侣的长期方案单独拆成了 `bilibili-mindpin` Monorepo：`packages/core`、`packages/hub`、`packages/extension` 和开源 `skills/` 四层解耦。
+
+目前先把零 IO 的 `packages/core`（`v0.1a`）落稳，优先跑通四层数据契约、自适应语义窗、动态双向锚定和 Obsidian 受控区块增量渲染——只有受控区块足够克制，才不会在同步时误伤平时手写的笔记。

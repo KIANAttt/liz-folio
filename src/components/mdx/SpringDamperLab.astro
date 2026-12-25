@@ -1,0 +1,121 @@
+---
+---
+
+<div class="my-8 ui-card rounded-[12px] border border-hairline bg-surface/85 overflow-hidden" data-lab="spring-damper">
+  <div class="px-4 py-2.5 border-b border-hairline bg-subtle/70 flex flex-wrap items-center justify-between gap-2 font-mono text-xs">
+    <div class="flex items-center gap-2">
+      <span class="w-2 h-2 rounded-full bg-rec" aria-hidden="true"></span>
+      <span class="font-bold text-ink">LAB EXP. 01 // 弹簧阻尼物理调参器</span>
+    </div>
+    <span class="text-[11px] text-muted" data-sd-readout>ζ = 0.72 · 干脆微回弹</span>
+  </div>
+
+  <div class="p-4 sm:p-5 grid grid-cols-1 md:grid-cols-[1fr_220px] gap-4 items-center">
+    <div class="space-y-3">
+      <!-- SVG Response Curve -->
+      <div class="border border-hairline rounded-[8px] bg-canvas p-2">
+        <svg viewBox="0 0 320 110" class="w-full h-auto block" aria-label="弹簧阶跃响应曲线">
+          <line x1="12" y1="30" x2="308" y2="30" stroke="var(--border-hairline)" stroke-dasharray="3 3" />
+          <line x1="12" y1="92" x2="308" y2="92" stroke="var(--border-hairline)" />
+          <path data-sd-curve d="" fill="none" stroke="var(--ink-primary)" stroke-width="2" />
+        </svg>
+      </div>
+
+      <!-- Sliders -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 font-mono text-xs">
+        <label class="flex items-center justify-between gap-2 bg-canvas border border-hairline px-2.5 py-2 rounded-[8px]">
+          <span class="text-muted">刚度 k</span>
+          <input type="range" min="120" max="520" value="320" data-sd-k class="w-24 accent-accent cursor-pointer" />
+          <span data-sd-k-val class="tabular-nums w-8 text-right">320</span>
+        </label>
+        <label class="flex items-center justify-between gap-2 bg-canvas border border-hairline px-2.5 py-2 rounded-[8px]">
+          <span class="text-muted">阻尼 c</span>
+          <input type="range" min="10" max="48" value="26" data-sd-c class="w-24 accent-accent cursor-pointer" />
+          <span data-sd-c-val class="tabular-nums w-8 text-right">26</span>
+        </label>
+      </div>
+    </div>
+
+    <!-- Tactile Test Keycap -->
+    <div class="flex flex-col items-center justify-center gap-3 p-4 border border-hairline rounded-[8px] bg-canvas">
+      <button
+        type="button"
+        data-sd-test-btn
+        class="ui-btn ui-btn--primary px-5 py-2.5 text-xs font-semibold tracking-wider"
+      >
+        <span>● PRESS TEST</span>
+      </button>
+      <span class="font-mono text-[11px] text-muted text-center">按压体验物理回弹与微音效</span>
+    </div>
+  </div>
+</div>
+
+<script>
+  import { playSound } from '@/lib/sound';
+
+  function initSpringLab() {
+    document.querySelectorAll<HTMLElement>('[data-lab="spring-damper"]').forEach((root) => {
+      if (root.dataset.bound === '1') return;
+      root.dataset.bound = '1';
+
+      const kInput = root.querySelector<HTMLInputElement>('[data-sd-k]');
+      const cInput = root.querySelector<HTMLInputElement>('[data-sd-c]');
+      const kVal = root.querySelector<HTMLElement>('[data-sd-k-val]');
+      const cVal = root.querySelector<HTMLElement>('[data-sd-c-val]');
+      const curve = root.querySelector<SVGPathElement>('[data-sd-curve]');
+      const readout = root.querySelector<HTMLElement>('[data-sd-readout]');
+      const testBtn = root.querySelector<HTMLButtonElement>('[data-sd-test-btn]');
+
+      function updateCurve() {
+        const k = Number(kInput?.value || 320);
+        const c = Number(cInput?.value || 26);
+        if (kVal) kVal.textContent = String(k);
+        if (cVal) cVal.textContent = String(c);
+
+        const zeta = c / (2 * Math.sqrt(k));
+        if (readout) {
+          const feel = zeta < 0.65 ? '弹性过冲明显' : zeta < 0.95 ? '干脆微回弹' : '沉稳过阻尼';
+          readout.textContent = `ζ = ${zeta.toFixed(2)} · ${feel}`;
+        }
+
+        // Simulate 2nd-order spring step response
+        let x = 0;
+        let v = 0;
+        const dt = 0.012;
+        const pts: string[] = [];
+        for (let i = 0; i <= 74; i++) {
+          const px = 12 + i * 4;
+          const py = 92 - x * 62;
+          pts.push(`${i === 0 ? 'M' : 'L'}${px.toFixed(1)} ${py.toFixed(1)}`);
+          const a = k * (1 - x) - c * v;
+          v += a * dt;
+          x += v * dt;
+        }
+        if (curve) curve.setAttribute('d', pts.join(' '));
+      }
+
+      kInput?.addEventListener('input', updateCurve);
+      cInput?.addEventListener('input', updateCurve);
+
+      testBtn?.addEventListener('click', () => {
+        playSound('latch');
+        const k = Number(kInput?.value || 320);
+        const c = Number(cInput?.value || 26);
+        const zeta = c / (2 * Math.sqrt(k));
+        const dur = Math.max(110, Math.round(280 - k * 0.25));
+        testBtn.style.transitionDuration = `${dur}ms`;
+        testBtn.style.transform = `translateY(${zeta < 0.7 ? '3px' : '2px'})`;
+        setTimeout(() => {
+          testBtn.style.transform = zeta < 0.7 ? 'translateY(-1.5px)' : 'translateY(0)';
+          setTimeout(() => {
+            testBtn.style.transform = '';
+          }, 90);
+        }, 85);
+      });
+
+      updateCurve();
+    });
+  }
+
+  document.addEventListener('astro:page-load', initSpringLab);
+</script>

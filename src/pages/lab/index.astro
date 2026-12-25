@@ -1,0 +1,286 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { SITE, getLabKindMeta } from '@/config/site';
+
+const specimens = (await getCollection('lab', ({ data }) => !data.draft)).sort(
+  (a, b) => b.data.date.valueOf() - a.data.date.valueOf()
+);
+
+const kindCounts = new Map<string, number>();
+for (const s of specimens) {
+  kindCounts.set(s.data.kind, (kindCounts.get(s.data.kind) ?? 0) + 1);
+}
+const visibleKinds = SITE.labKinds.filter((k) => (kindCounts.get(k.id) ?? 0) > 0);
+const allTags = [...new Set(specimens.flatMap((s) => s.data.tags))].sort();
+const formatDate = (d: Date) => d.toISOString().slice(0, 10);
+
+const getStatusTone = (status: string) => {
+  const s = status.toLowerCase();
+  if (s === 'live') return 'live';
+  if (s === 'wip') return 'wip';
+  return 'archive';
+};
+---
+
+<BaseLayout
+  title={`LAB // ${SITE.brand}`}
+  description="平时积累的交互原型、排版视觉与材质实验样本库。"
+>
+  <div class="max-w-[960px] mx-auto px-4 sm:px-8">
+    <section class="ui-page-header" data-reveal="instant">
+      <div class="ui-kicker mb-3">
+        <span class="ui-kicker-dot" aria-hidden="true"></span>
+        <span>SPECIMEN LAB · {specimens.length} EXPERIMENTS</span>
+      </div>
+      <h1 class="ui-page-title">素材与实验库</h1>
+      <p class="ui-page-lead mt-3">
+        存放平时积累的交互微原型与设计材质实验样本，支持按类型与标签筛选。
+      </p>
+
+      <div class="mt-7 space-y-3.5" id="lab-filters">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="ui-seg-group" role="group" aria-label="按实验类型筛选">
+            <button
+              type="button"
+              data-lf-kind="ALL"
+              aria-pressed="true"
+              class="ui-seg-btn"
+            >
+              <span>全部</span>
+              <span class="ui-seg-count">{specimens.length}</span>
+            </button>
+            {
+              visibleKinds.map((kind) => (
+                <button
+                  type="button"
+                  data-lf-kind={kind.id}
+                  aria-pressed="false"
+                  class="ui-seg-btn"
+                >
+                  <span>{kind.label}</span>
+                  <span class="ui-seg-count">{kindCounts.get(kind.id) ?? 0}</span>
+                </button>
+              ))
+            }
+          </div>
+
+          <div class="flex items-center gap-2 font-mono text-[11px] text-muted">
+            <span>
+              <span id="lf-visible-count" class="text-ink font-medium tabular-nums">{specimens.length}</span>
+              <span class="text-faint mx-0.5">/</span>
+              <span class="tabular-nums">{specimens.length}</span>
+            </span>
+            <button
+              type="button"
+              id="lf-reset"
+              class="hidden ui-btn ui-btn--sm ui-btn--ghost ui-btn--mono"
+            >
+              重置
+            </button>
+          </div>
+        </div>
+
+        {
+          allTags.length > 0 && (
+            <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="按标签筛选">
+              <button
+                type="button"
+                data-lf-tag="ALL"
+                aria-pressed="true"
+                class="ui-chip"
+              >
+                全部标签
+              </button>
+              {
+                allTags.map((tag) => (
+                  <button
+                    type="button"
+                    data-lf-tag={tag}
+                    aria-pressed="false"
+                    class="ui-chip"
+                  >
+                    #{tag}
+                  </button>
+                ))
+              }
+            </div>
+          )
+        }
+      </div>
+    </section>
+
+    <section class="pb-14 sm:pb-16 bg-transparent">
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6" id="lab-grid">
+        {
+          specimens.map((item) => {
+            const kindMeta = getLabKindMeta(item.data.kind);
+            return (
+              <article
+                data-lab-card
+                data-specular-surface
+                data-reveal
+                data-kind={item.data.kind}
+                data-tags={item.data.tags.join('|')}
+                class="ui-card ui-card--interactive specular-surface overflow-hidden flex flex-col justify-between"
+              >
+                <div class="flex-1 flex flex-col">
+                  <div class="px-5 pt-4 pb-3 flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-2 min-w-0 font-mono text-[11px]">
+                      <span class="font-medium text-ink shrink-0 tabular-nums">{item.data.specimenId}</span>
+                      <span class="text-faint" aria-hidden="true">·</span>
+                      <span class="text-muted truncate uppercase tracking-[0.06em]">{kindMeta.shortLabel}</span>
+                    </div>
+                    <span class="ui-status-pill shrink-0" data-status={getStatusTone(item.data.status)}>
+                      <span class="ui-status-dot" aria-hidden="true"></span>
+                      <span>{item.data.status}</span>
+                    </span>
+                  </div>
+
+                  <a href={`/lab/${item.id}`} class="block px-5 pb-5 space-y-3.5 flex-1 group">
+                    {item.data.preview && (
+                      <div class="aspect-[16/9] overflow-hidden rounded-[8px] border border-hairline/75 bg-canvas/55">
+                        <img
+                          src={item.data.preview}
+                          alt={item.data.previewAlt || item.data.title}
+                          class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.015]"
+                          loading="lazy"
+                        />
+                      </div>
+                    )}
+                    <div class="space-y-1.5">
+                      <h2 class="text-[18px] sm:text-[19px] font-semibold tracking-[-0.02em] leading-[1.32] text-ink group-hover:text-accent transition-colors">
+                        {item.data.title}
+                      </h2>
+                      <p class="text-[13.5px] text-ink-secondary leading-snug">{item.data.subtitle}</p>
+                      <p class="text-[13.5px] text-muted pt-0.5 leading-[1.68] line-clamp-2">{item.data.summary}</p>
+                    </div>
+                    {item.data.tags.length > 0 && (
+                      <div class="flex flex-wrap gap-1.5 pt-1">
+                        {item.data.tags.map((tag) => (
+                          <span class="ui-chip ui-chip--static">#{tag}</span>
+                        ))}
+                      </div>
+                    )}
+                  </a>
+                </div>
+
+                <div class="px-5 py-3.5 border-t border-hairline/65 flex items-center justify-between gap-3">
+                  <div class="flex items-center gap-2 font-mono text-[11px] text-muted">
+                    <span class="tabular-nums text-faint">{formatDate(item.data.date)}</span>
+                    <span class="text-faint" aria-hidden="true">·</span>
+                    <span>{kindMeta.label}</span>
+                  </div>
+                  <a
+                    href={`/lab/${item.id}`}
+                    data-hover-preview
+                    class="ui-action-link"
+                  >
+                    <span>进入实验</span>
+                    <span class="ui-action-arr" aria-hidden="true">→</span>
+                  </a>
+                </div>
+              </article>
+            );
+          })
+        }
+      </div>
+
+      <div id="lab-empty" class="hidden py-16 text-center space-y-4">
+        <p class="font-mono text-xs text-muted">当前筛选组合暂无匹配实验样本。</p>
+        <button type="button" data-lf-reset-empty class="ui-btn ui-btn--sm ui-btn--primary">
+          重置全部筛选
+        </button>
+      </div>
+    </section>
+  </div>
+</BaseLayout>
+
+<script>
+  import { playSound } from '@/lib/sound';
+
+  function initLabFilter() {
+    const root = document.getElementById('lab-filters');
+    if (!root || root.dataset.bound === '1') return;
+    root.dataset.bound = '1';
+    const filterRoot = root;
+
+    const params = new URLSearchParams(window.location.search);
+    let kind = params.get('kind') || 'ALL';
+    let tag = params.get('tag') || 'ALL';
+    const countEl = document.getElementById('lf-visible-count');
+    const resetBtn = document.getElementById('lf-reset');
+    const emptyResetBtn = document.querySelector<HTMLButtonElement>('[data-lf-reset-empty]');
+
+    function syncUrl() {
+      const next = new URLSearchParams();
+      if (kind !== 'ALL') next.set('kind', kind);
+      if (tag !== 'ALL') next.set('tag', tag);
+      const q = next.toString();
+      window.history.replaceState(window.history.state, '', q ? `/lab?${q}` : '/lab');
+    }
+
+    function applyFilter(forceReveal = false) {
+      let visibleCount = 0;
+      document.querySelectorAll<HTMLElement>('[data-lab-card]').forEach((card) => {
+        const cKind = card.dataset.kind || '';
+        const cTags = (card.dataset.tags || '').split('|');
+        const ok = (kind === 'ALL' || cKind === kind) && (tag === 'ALL' || cTags.includes(tag));
+        const wasHidden = card.classList.contains('hidden');
+        card.classList.toggle('hidden', !ok);
+        if (ok) {
+          visibleCount++;
+          if (forceReveal || wasHidden) {
+            card.dataset.revealed = 'true';
+          }
+        }
+      });
+
+      if (countEl) countEl.textContent = String(visibleCount);
+      resetBtn?.classList.toggle('hidden', kind === 'ALL' && tag === 'ALL');
+      document.getElementById('lab-empty')?.classList.toggle('hidden', visibleCount > 0);
+
+      filterRoot.querySelectorAll<HTMLButtonElement>('[data-lf-kind]').forEach((btn) => {
+        const active = btn.dataset.lfKind === kind;
+        btn.setAttribute('aria-pressed', String(active));
+      });
+      filterRoot.querySelectorAll<HTMLButtonElement>('[data-lf-tag]').forEach((btn) => {
+        const active = btn.dataset.lfTag === tag;
+        btn.setAttribute('aria-pressed', String(active));
+      });
+    }
+
+    function resetAll() {
+      kind = 'ALL';
+      tag = 'ALL';
+      playSound('click');
+      syncUrl();
+      applyFilter(true);
+    }
+
+    root.querySelectorAll<HTMLButtonElement>('[data-lf-kind]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        kind = btn.dataset.lfKind || 'ALL';
+        playSound('click');
+        syncUrl();
+        applyFilter(true);
+      });
+    });
+
+    root.querySelectorAll<HTMLButtonElement>('[data-lf-tag]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        tag = btn.dataset.lfTag || 'ALL';
+        playSound('click');
+        syncUrl();
+        applyFilter(true);
+      });
+    });
+
+    resetBtn?.addEventListener('click', resetAll);
+    emptyResetBtn?.addEventListener('click', resetAll);
+
+    applyFilter();
+  }
+
+  document.addEventListener('astro:page-load', initLabFilter);
+</script>

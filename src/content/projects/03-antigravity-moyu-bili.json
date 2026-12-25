@@ -1,0 +1,17 @@
+{
+  "vol": "VOL. 03",
+  "title": "LogStream (Antigravity Moyu Bili)",
+  "tagline": "已归档架构实验：MCP 视频侧边栏的 0-Token 打点与字幕压缩复盘",
+  "description": "已停止维护的早期探索项目，保留其 0-Token 非阻塞打点、30s 字幕窗合并省 40%–50% Token 与 MCP 双工具衔接的工程复盘文档。",
+  "category": "MCP / TOOLING",
+  "status": "DEPRECATED",
+  "year": "2026",
+  "stack": ["TypeScript", "MCP App", "Node.js", "Bilibili API"],
+  "artwork": "tape-synth",
+  "cover": "/images/projects/logstream/hero-banner.jpg",
+  "coverAlt": "LogStream (Antigravity Moyu Bili) Build Logs 暗色极简侧边栏主视觉",
+  "repoUrl": "https://github.com/KIANAttt/antigravity-moyu-bili",
+  "demoUrl": "/writing/c01-logstream-mcp-app-architecture",
+  "featured": false,
+  "order": 3
+}

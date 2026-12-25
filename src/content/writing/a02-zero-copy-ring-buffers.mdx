@@ -1,0 +1,82 @@
+---
+title: "零拷贝环形缓冲区与缓存行布局"
+subtitle: "从音频采样流到前端高频遥测：用 2 的幂次位掩码写出无分配 Ring Buffer"
+trackId: "DOC. 03"
+side: "A"
+category: "systems"
+series: "系统与性能"
+seriesOrder: 2
+pubDate: 2026-10-29
+readingMinutes: 18
+tags: ["Ring Buffer", "Memory Layout", "Zero-Copy", "Performance"]
+summary: "在高频音频 DSP 或实时日志流场景中，频繁数组 shift() 与 GC 抖动是最大杀手。本文拆解如何利用连续 TypedArray、单调递增游标与位掩码实现 O(1) 零拷贝环形缓冲。"
+counterStamp: "0512"
+featured: true
+draft: false
+---
+import Callout from '@/components/mdx/Callout.astro';
+import MarginNote from '@/components/mdx/MarginNote.astro';
+import RingBufferLab from '@/components/mdx/RingBufferLab.astro';
+
+在实时音频处理、高频传感器采集或前端性能打点队列里，最怕的不是平均耗时，而是**不可预测的尾延迟（Tail Latency）**。
+
+如果用普通动态数组配合 `push()` + `shift()` 做先进先出队列，每次头部出队都在迫使底层内存搬移元素，或者在后台悄悄触发垃圾回收暂停。<MarginNote id="1">V8 等 JS 引擎对小数组虽有优化，但在每秒数万次入队/出队的音频 Worklet 或 Canvas 轨迹采样里，对象分配累积很快就会让帧率出现周期性掉帧。</MarginNote>
+
+## 为什么容量一定要选 2 的幂次
+
+环形缓冲区（Ring Buffer）在初始化时一次性分配固定大小的连续内存，读写指针在到达末尾时回绕到头部。
+
+如果容量 <code>C = 2<sup>k</sup></code>（例如 <code>8, 64, 1024</code>），那么取模运算 <code>index % capacity</code> 就可以等价替换为**按位与掩码**：
+
+```ts
+export class RingBuffer {
+  private readonly buffer: Float32Array;
+  private readonly mask: number;
+  private head = 0; // 写入游标（单调递增）
+  private tail = 0; // 读取游标（单调递增）
+
+  constructor(powerOfTwoCapacity: number) {
+    if ((powerOfTwoCapacity & (powerOfTwoCapacity - 1)) !== 0) {
+      throw new Error('Capacity must be a power of 2');
+    }
+    this.buffer = new Float32Array(powerOfTwoCapacity);
+    this.mask = powerOfTwoCapacity - 1;
+  }
+
+  enqueue(sample: number): boolean {
+    if (this.head - this.tail === this.buffer.length) return false;
+    this.buffer[this.head & this.mask] = sample;
+    this.head += 1;
+    return true;
+  }
+}
+```
+
+使用单调递增的无符号游标 `head` 与 `tail` 还有另一个巨大好处：**不需要预留一个空槽来区分“满”和“空”**。只要计算 `head - tail`，等于 `0` 就是空，等于 `capacity` 就是满。
+
+<RingBufferLab />
+
+点击上面的实验台可以观察到：无论连续 `ENQUEUE` 多少轮，物理槽位始终只在 `[0..7]` 之间原地复用，没有任何一次额外内存申请。
+
+## 单生产者单消费者与缓存行伪共享
+
+当模型扩展到多线程（比如 Rust 音频引擎或 WebAssembly `SharedArrayBuffer`）时，**单生产者单消费者（SPSC）** 模型甚至不需要加互斥锁：生产者只写 `head`、消费者只写 `tail`。
+
+<Callout type="warning" title="小心伪共享（False Sharing）">
+如果 <code>head</code> 和 <code>tail</code> 两个原子变量紧挨着落在同一条 64 字节 CPU 缓存行（Cache Line）内，生产者核每次更新 <code>head</code> 都会把整条缓存行置为失效，导致消费者核读取 <code>tail</code> 时反复发生缓存未命中。
+</Callout>
+
+在系统级实现中，通常要给这两个游标显式加上 <code>align(64)</code> 填充，把写热点物理隔离在不同的缓存行里。<MarginNote id="2">现代桌面与移动 CPU 的典型 L1/L2 缓存行宽度为 64 字节（Apple Silicon M 系列部分架构为 128 字节）。</MarginNote>：
+
+```rust
+#[repr(align(64))]
+struct CachePadded<T>(T);
+
+pub struct SpscQueue<T, const N: usize> {
+    head: CachePadded<std::sync::atomic::AtomicUsize>,
+    tail: CachePadded<std::sync::atomic::AtomicUsize>,
+    slots: [std::mem::MaybeUninit<T>; N],
+}
+```
+
+理解了内存布局、位掩码回绕与缓存行边界，环形缓冲区就不只是算法课本里的一个数据结构，而是连接实时音频、网络包转发与高性能前端渲染管线的共同基石。

@@ -1,0 +1,14 @@
+{
+  "vol": "VOL. 05",
+  "title": "Bilibili MindPin",
+  "tagline": "B 站视频注意力捕获与本地知识库闭环（Monorepo）",
+  "description": "Chrome MV3 一键打点，经 SQLite WAL 单例 Hub 与 MCP 对接 AI，支持 Obsidian 受控区块同步；核心 v0.1a 已跑通。",
+  "category": "AGENT / KNOWLEDGE",
+  "status": "PROTOTYPE",
+  "year": "2026",
+  "stack": ["TypeScript", "Chrome MV3", "SQLite WAL", "MCP", "Obsidian"],
+  "artwork": "knowledge-graph",
+  "demoUrl": "/daily#log-05",
+  "featured": false,
+  "order": 5
+}

@@ -1,0 +1,15 @@
+{
+  "vol": "VOL. 02",
+  "title": "Credit Risk Scorecard",
+  "tagline": "15 万条信贷数据违约预警与 PDO 300–900 信用评分卡",
+  "description": "基于 PySpark 3.5+ 与 SMOTE 清洗建模，结合 XGBoost/LightGBM 与 SHAP 归因，落地 FastAPI 与双 Tkinter 客户端。",
+  "category": "DATA / RISK MODELING",
+  "status": "SHIPPED",
+  "year": "2025",
+  "stack": ["PySpark", "XGBoost / LightGBM", "SHAP", "FastAPI", "Tkinter"],
+  "artwork": "scorecard-curve",
+  "repoUrl": "https://github.com/KIANAttt/credit-risk-scorecard-system",
+  "demoUrl": "/writing/c03-credit-risk-scorecard-pyspark-shap",
+  "featured": true,
+  "order": 2
+}

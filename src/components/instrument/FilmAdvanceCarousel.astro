@@ -1,0 +1,1768 @@
+---
+export interface ReelSlideItem {
+  code: string;
+  kind: string;
+  series?: string;
+  title: string;
+  summary: string;
+  tags?: string[];
+  stamp?: string;
+  meta: string;
+  url: string;
+  artwork?:
+    | 'state-grid'
+    | 'tape-synth'
+    | 'token-loom'
+    | 'ring-scope'
+    | 'multimodal-index'
+    | 'scorecard-curve'
+    | 'llm-pipeline'
+    | 'knowledge-graph'
+    | 'churn-cohort';
+  cover?: string;
+  coverAlt?: string;
+}
+
+interface Props {
+  items: ReelSlideItem[];
+}
+
+interface StripCard {
+  item: ReelSlideItem;
+  realIdx: number;
+  isPrimaryCopy: boolean;
+}
+
+const { items } = Astro.props;
+const count = items.length;
+const hasLoop = count >= 2;
+const copies = hasLoop ? Math.max(1, Math.ceil(7 / count)) : 1;
+const totalNodes = count * copies;
+
+const stripCards: StripCard[] =
+  count > 0
+    ? Array.from({ length: totalNodes }, (_, domIdx) => ({
+        item: items[domIdx % count],
+        realIdx: domIdx % count,
+        isPrimaryCopy: domIdx < count,
+      }))
+    : [];
+
+const getEssaySlug = (url: string) =>
+  url?.startsWith('/writing/') ? url.replace('/writing/', '').replace(/\/+$/, '') : '';
+---
+
+<div
+  id="film-advance-carousel"
+  class="w-full"
+  data-items={JSON.stringify(items)}
+  data-has-loop={hasLoop ? '1' : '0'}
+  data-total-nodes={String(totalNodes)}
+>
+  <div
+    data-wlf-instrument
+    data-engaged="idle"
+    data-armed="false"
+    data-screen="42217"
+    class="wlf-instrument"
+  >
+    <!-- 5-Column Full-Bleed Softened 6x6 Optical Stage -->
+    <div data-wlf-stage class="wlf-optical-stage">
+      <div
+        data-reel-track
+        class="wlf-strip-viewport"
+        tabindex="0"
+        aria-label="左右拖拽或滑动画框与下方 3D 圆柱对焦环切换 6×6 焦点记录"
+      >
+        {
+          stripCards.map((entry, domIdx) => {
+            const isInitialActive = domIdx === 0;
+            const slug = getEssaySlug(entry.item.url);
+            const tone = entry.item.artwork || 'token-loom';
+            const hasCover = Boolean(entry.item.cover);
+            const isModule = entry.item.kind.toUpperCase().startsWith('MODULE');
+            return (
+              <article
+                data-reel-card={domIdx}
+                data-real-idx={entry.realIdx}
+                data-copy={entry.isPrimaryCopy ? 'primary' : 'loop'}
+                data-item-type={isModule ? 'module' : 'essay'}
+                data-active={isInitialActive ? 'true' : 'false'}
+                data-vt-essay={slug || undefined}
+                aria-hidden={!entry.isPrimaryCopy ? 'true' : undefined}
+                class="wlf-strip-card select-none"
+              >
+                <!-- Inset Floating Silver-Gelatin Visual Specimen Band (Optional Cover Photo w/ Optical Restoration) -->
+                <div
+                  class="wlf-specimen-plate blueprint-grid p-3.5 flex flex-col justify-between"
+                  data-tone={tone}
+                  data-has-cover={hasCover ? 'true' : 'false'}
+                  aria-hidden="true"
+                >
+                  {!hasCover && (
+                    <>
+                      <svg class="pointer-events-none absolute top-1.5 left-1.5 w-[7px] h-[7px] text-muted opacity-40" viewBox="0 0 7 7" fill="none">
+                        <path d="M3.5 0v7M0 3.5h7" stroke="currentColor" stroke-width="0.75" />
+                      </svg>
+                      <svg class="pointer-events-none absolute top-1.5 right-1.5 w-[7px] h-[7px] text-muted opacity-40" viewBox="0 0 7 7" fill="none">
+                        <path d="M3.5 0v7M0 3.5h7" stroke="currentColor" stroke-width="0.75" />
+                      </svg>
+                      <svg class="pointer-events-none absolute bottom-1.5 left-1.5 w-[7px] h-[7px] text-muted opacity-40" viewBox="0 0 7 7" fill="none">
+                        <path d="M3.5 0v7M0 3.5h7" stroke="currentColor" stroke-width="0.75" />
+                      </svg>
+                      <svg class="pointer-events-none absolute bottom-1.5 right-1.5 w-[7px] h-[7px] text-muted opacity-40" viewBox="0 0 7 7" fill="none">
+                        <path d="M3.5 0v7M0 3.5h7" stroke="currentColor" stroke-width="0.75" />
+                      </svg>
+                    </>
+                  )}
+                  {hasCover && (
+                    <>
+                      <img
+                        src={entry.item.cover}
+                        alt={entry.item.coverAlt || entry.item.title}
+                        loading="lazy"
+                        decoding="async"
+                        class="wlf-specimen-cover"
+                      />
+                      <div class="wlf-specimen-cover-scrim"></div>
+                    </>
+                  )}
+                  <div
+                    class={`relative z-[2] flex items-center justify-between gap-2 font-mono text-[9.5px] min-w-0 ${
+                      hasCover ? 'wlf-cover-meta-row' : ''
+                    }`}
+                  >
+                    <div
+                      class={`flex items-center gap-1.5 min-w-0 ${
+                        hasCover ? 'wlf-cover-chip' : ''
+                      }`}
+                    >
+                      {isModule ? (
+                        <span
+                          data-vt-role={slug ? 'code' : undefined}
+                          class={`font-mono text-[10px] font-medium tracking-[0.08em] shrink-0 ${
+                            hasCover ? 'inline-flex items-center gap-1 text-inherit' : 'wlf-code-chip text-ink/90'
+                          }`}
+                        >
+                          <span class="wlf-module-dot" aria-hidden="true"></span>
+                          <span>{entry.item.code}</span>
+                        </span>
+                      ) : (
+                        <span
+                          data-vt-role={slug ? 'code' : undefined}
+                          class={`font-mono text-[10.5px] font-medium tracking-[0.08em] shrink-0 ${
+                            hasCover ? 'text-inherit' : 'text-ink/85'
+                          }`}
+                        >
+                          {entry.item.code}
+                        </span>
+                      )}
+                      <span class={hasCover ? 'opacity-45' : 'text-faint/60'} aria-hidden="true">·</span>
+                      <span
+                        class={`tracking-[0.08em] uppercase truncate ${
+                          hasCover ? 'opacity-85' : 'text-muted'
+                        }`}
+                      >
+                        {entry.item.series || entry.item.kind}
+                      </span>
+                    </div>
+                    <span
+                      class={`text-[9px] tabular-nums shrink-0 ${
+                        hasCover ? 'wlf-cover-chip wlf-cover-chip--stamp' : 'text-faint'
+                      }`}
+                    >
+                      {entry.item.stamp || entry.item.code}
+                    </span>
+                  </div>
+
+                  {!hasCover && (
+                    <>
+                      <div class="my-auto flex items-center justify-center">
+                        <svg class="wlf-plate-svg" viewBox="0 0 80 80" fill="none">
+                          {tone === 'state-grid' && (
+                            <g>
+                              <rect x="12" y="14" width="20" height="18" rx="1.5" stroke="currentColor" stroke-width="0.9" />
+                              <rect x="48" y="14" width="20" height="18" rx="1.5" stroke="currentColor" stroke-width="0.9" />
+                              <rect x="30" y="50" width="20" height="18" rx="1.5" stroke="currentColor" stroke-width="0.9" />
+                              <path d="M32 23 H48 M58 32 V44 L48 52 M22 32 V44 L32 52" stroke="currentColor" stroke-width="0.85" stroke-dasharray="2 2" />
+                              <circle cx="58" cy="23" r="2.6" fill="var(--accent)" />
+                            </g>
+                          )}
+                          {tone === 'ring-scope' && (
+                            <g>
+                              <circle cx="40" cy="40" r="28" stroke="currentColor" stroke-width="0.9" stroke-dasharray="2.5 2.5" />
+                              <circle cx="40" cy="40" r="19" stroke="currentColor" stroke-width="0.9" />
+                              <circle cx="40" cy="40" r="9" stroke="currentColor" stroke-width="0.85" stroke-dasharray="1.5 2" />
+                              <path d="M40 8 V16 M40 64 V72 M8 40 H16 M64 40 H72" stroke="currentColor" stroke-width="0.85" />
+                              <circle cx="59.5" cy="26.5" r="2.8" fill="var(--accent)" />
+                            </g>
+                          )}
+                          {tone === 'tape-synth' && (
+                            <g>
+                              <rect x="10" y="18" width="60" height="44" rx="3" stroke="currentColor" stroke-width="0.9" />
+                              <circle cx="28" cy="37" r="10" stroke="currentColor" stroke-width="0.9" />
+                              <circle cx="52" cy="37" r="10" stroke="currentColor" stroke-width="0.9" />
+                              <circle cx="28" cy="37" r="2.6" stroke="currentColor" stroke-width="0.85" />
+                              <circle cx="52" cy="37" r="2.6" fill="var(--accent)" />
+                              <path d="M18 54 H62" stroke="currentColor" stroke-width="0.85" stroke-dasharray="2 2" />
+                            </g>
+                          )}
+                          {tone === 'token-loom' && (
+                            <g>
+                              <rect x="14" y="14" width="16" height="16" stroke="currentColor" stroke-width="0.9" />
+                              <rect x="33" y="14" width="16" height="16" stroke="currentColor" stroke-width="0.9" />
+                              <rect x="52" y="14" width="16" height="16" stroke="currentColor" stroke-width="0.9" />
+                              <rect x="14" y="33" width="35" height="16" stroke="currentColor" stroke-width="0.9" />
+                              <rect x="52" y="33" width="16" height="35" stroke="currentColor" stroke-width="0.9" />
+                              <rect x="14" y="52" width="16" height="16" stroke="currentColor" stroke-width="0.9" />
+                              <circle cx="60" cy="22" r="2.6" fill="var(--accent)" />
+                            </g>
+                          )}
+                          {tone === 'multimodal-index' && (
+                            <g>
+                              <rect x="10" y="16" width="28" height="28" rx="2" stroke="currentColor" stroke-width="0.9" />
+                              <path d="M13 38 L20 29 L26 35 L31 30 L36 38" stroke="currentColor" stroke-width="0.85" stroke-linejoin="round" />
+                              <circle cx="29" cy="23" r="2.2" stroke="currentColor" stroke-width="0.8" />
+                              <path d="M38 30 H47" stroke="currentColor" stroke-width="0.85" stroke-dasharray="1.8 1.8" />
+                              <rect x="47" y="16" width="23" height="6" rx="1" stroke="currentColor" stroke-width="0.85" />
+                              <rect x="47" y="27" width="23" height="6" rx="1" stroke="var(--accent)" stroke-width="0.95" />
+                              <rect x="47" y="38" width="23" height="6" rx="1" stroke="currentColor" stroke-width="0.85" />
+                              <rect x="10" y="56" width="33" height="5" rx="1" fill="currentColor" opacity="0.7" />
+                              <rect x="45" y="56" width="25" height="5" rx="1" fill="var(--accent)" />
+                            </g>
+                          )}
+                          {tone === 'scorecard-curve' && (
+                            <g>
+                              <rect x="12" y="12" width="56" height="40" rx="2" stroke="currentColor" stroke-width="0.85" />
+                              <line x1="16" y1="48" x2="64" y2="16" stroke="currentColor" stroke-width="0.7" stroke-dasharray="2 2" opacity="0.6" />
+                              <path d="M16 48 C28 45 40 36 64 16" stroke="currentColor" stroke-width="0.8" opacity="0.55" />
+                              <path d="M16 48 C22 26 36 18 64 16" stroke="currentColor" stroke-width="1.15" />
+                              <line x1="36" y1="21" x2="36" y2="39" stroke="var(--accent)" stroke-width="0.9" stroke-dasharray="1.5 1.5" />
+                              <circle cx="36" cy="21" r="2.5" fill="var(--accent)" />
+                              <line x1="12" y1="62" x2="68" y2="62" stroke="currentColor" stroke-width="0.9" />
+                              <line x1="12" y1="59" x2="12" y2="65" stroke="currentColor" stroke-width="0.85" />
+                              <line x1="40" y1="59" x2="40" y2="65" stroke="var(--accent)" stroke-width="1.1" />
+                              <line x1="68" y1="59" x2="68" y2="65" stroke="currentColor" stroke-width="0.85" />
+                            </g>
+                          )}
+                          {tone === 'llm-pipeline' && (
+                            <g>
+                              <path d="M26 56 H32 V40 H36 M52 40 H56 V24 H60" stroke="currentColor" stroke-width="0.85" />
+                              <rect x="10" y="48" width="16" height="14" rx="1.5" stroke="currentColor" stroke-width="0.9" />
+                              <rect x="34" y="32" width="18" height="14" rx="1.5" stroke="currentColor" stroke-width="0.9" />
+                              <rect x="56" y="16" width="14" height="14" rx="1.5" stroke="var(--accent)" stroke-width="1.1" />
+                              <circle cx="63" cy="23" r="2.2" fill="var(--accent)" />
+                              <line x1="10" y1="68" x2="70" y2="68" stroke="currentColor" stroke-width="0.75" stroke-dasharray="2.5 2" opacity="0.6" />
+                            </g>
+                          )}
+                          {tone === 'knowledge-graph' && (
+                            <g>
+                              <rect x="12" y="14" width="56" height="8" rx="1.5" stroke="currentColor" stroke-width="0.85" />
+                              <circle cx="26" cy="18" r="1.8" fill="currentColor" />
+                              <circle cx="42" cy="18" r="2.2" fill="var(--accent)" />
+                              <path d="M26 22 V38 M42 22 V38 H26" stroke="currentColor" stroke-width="0.75" stroke-dasharray="1.8 1.5" />
+                              <circle cx="26" cy="46" r="8" stroke="currentColor" stroke-width="0.9" />
+                              <path d="M34 46 H48" stroke="var(--accent)" stroke-width="0.85" stroke-dasharray="2 1.8" />
+                              <line x1="48" y1="46" x2="62" y2="36" stroke="currentColor" stroke-width="0.8" />
+                              <line x1="48" y1="46" x2="62" y2="56" stroke="currentColor" stroke-width="0.8" />
+                              <circle cx="50" cy="46" r="3" stroke="currentColor" stroke-width="0.85" />
+                              <circle cx="62" cy="36" r="3.4" stroke="var(--accent)" stroke-width="1" />
+                              <circle cx="62" cy="56" r="2.8" stroke="currentColor" stroke-width="0.85" />
+                            </g>
+                          )}
+                          {tone === 'churn-cohort' && (
+                            <g>
+                              <rect x="12" y="14" width="56" height="48" rx="2" stroke="currentColor" stroke-width="0.85" />
+                              <line x1="12" y1="42" x2="68" y2="42" stroke="var(--accent)" stroke-width="0.85" stroke-dasharray="2.5 2" />
+                              <path d="M16 22 H34 V26 H50 V30 H64" stroke="currentColor" stroke-width="0.85" opacity="0.6" />
+                              <path d="M16 22 H26 V32 H36 V42 H48 V52 H64" stroke="currentColor" stroke-width="1.15" />
+                              <circle cx="36" cy="42" r="2.8" fill="var(--accent)" />
+                            </g>
+                          )}
+                        </svg>
+                      </div>
+                    </>
+                  )}
+                </div>
+
+                <!-- Lower Editorial Band -->
+                <div class="flex-1 px-5 sm:px-6 pb-4 sm:pb-5 pt-4 flex flex-col justify-between min-h-0 min-w-0">
+                  <div>
+                    <h3 class="font-display text-[18px] sm:text-[20px] font-semibold tracking-[-0.022em] leading-[1.28] text-ink line-clamp-2">
+                      <a
+                        href={entry.item.url}
+                        data-reel-card-link
+                        data-vt-role={slug ? 'title' : undefined}
+                        tabindex={!entry.isPrimaryCopy ? -1 : undefined}
+                        class="hover:text-accent transition-colors"
+                      >
+                        {entry.item.title}
+                      </a>
+                    </h3>
+                    {entry.item.summary && (
+                      <p class="font-sans text-[13px] sm:text-[13.5px] leading-[1.6] text-ink-secondary line-clamp-2 sm:line-clamp-3 mt-2">
+                        {entry.item.summary}
+                      </p>
+                    )}
+                  </div>
+
+                  <div class="pt-2.5 mt-auto border-t border-hairline/50 flex items-center justify-between gap-2 font-mono text-[10px]">
+                    <span class="text-muted truncate">{entry.item.meta}</span>
+                  </div>
+                </div>
+              </article>
+            );
+          })
+        }
+      </div>
+
+      <!-- Thin Outer Edge Veils Keeping Both Flanking Groups Visible -->
+      <div class="wlf-wing-veil wlf-wing-veil--left" aria-hidden="true"></div>
+      <div class="wlf-wing-veil wlf-wing-veil--right" aria-hidden="true"></div>
+
+      <!-- Floating Softened 6x6 Squircle Optical Glass Plane -->
+      <div data-wlf-glass data-focus="lock" class="wlf-optical-frame" aria-hidden="true">
+        <span class="wlf-glass-edge wlf-glass-edge--left"></span>
+        <span class="wlf-glass-edge wlf-glass-edge--right"></span>
+        <div class="wlf-fresnel-rings"></div>
+        <div class="wlf-glass-coating"></div>
+        <div class="wlf-glass-grain"></div>
+
+        <!-- Corner Telemetry Readouts (Silent at Rest) -->
+        <span class="wlf-hud-mark" style="left: 16px; top: 10px;">80mm f/2.8</span>
+        <span class="wlf-hud-mark wlf-hud-lock" data-wlf-focus-label style="left: 16px; bottom: 10px;">● LOCK</span>
+        <span class="wlf-hud-mark" style="right: 16px; bottom: 10px;">56×56</span>
+
+        <!-- Rounded Squircle Framing Corners & 42217 Thirds Grid -->
+        <svg class="wlf-reticle-svg" viewBox="0 0 360 360" fill="none">
+          <g class="wlf-reticle-corners" stroke-width="1.2" stroke-linecap="round">
+            <path d="M14 30 V20 Q14 14 20 14 H30" />
+            <path d="M330 14 H340 Q346 14 346 20 V30" />
+            <path d="M14 330 V340 Q14 346 20 346 H30" />
+            <path d="M330 346 H340 Q346 346 346 340 V330" />
+          </g>
+
+          <g class="wlf-grid-layer" stroke="currentColor" stroke-width="0.6" vector-effect="non-scaling-stroke">
+            <line x1="120" y1="14" x2="120" y2="346" />
+            <line x1="240" y1="14" x2="240" y2="346" />
+            <line x1="14" y1="120" x2="346" y2="120" />
+            <line x1="14" y1="240" x2="346" y2="240" />
+          </g>
+        </svg>
+
+        <!-- Centered 1:1 Split-Image Rangefinder Circle (Wakes on Seek & Focus Snap) -->
+        <svg class="wlf-center-reticle-svg" viewBox="0 0 120 120" fill="none">
+          <g class="wlf-split-layer">
+            <circle cx="60" cy="60" r="24" stroke="currentColor" stroke-width="0.65" />
+            <circle cx="60" cy="60" r="20.5" stroke="currentColor" stroke-width="1.3" stroke-dasharray="1 1.6" opacity="0.58" />
+            <circle cx="60" cy="60" r="11.5" stroke="currentColor" stroke-width="0.7" />
+            <line x1="48.5" y1="60" x2="71.5" y2="60" stroke="currentColor" stroke-width="0.65" />
+          </g>
+
+          <g class="wlf-cross-layer">
+            <line x1="60" y1="38" x2="60" y2="82" stroke="currentColor" stroke-width="0.7" />
+            <line x1="38" y1="60" x2="82" y2="60" stroke="currentColor" stroke-width="0.7" />
+            <circle cx="60" cy="60" r="2.2" stroke="currentColor" stroke-width="0.7" />
+          </g>
+        </svg>
+
+        <div data-reel-iris class="reel-shutter-iris"></div>
+      </div>
+    </div>
+
+    <!-- Transparent Floating 3D Cylindrical Focus Ring (Zero Backdrop, Cursor-Glued) -->
+    <div class="wlf-dial-deck">
+      <div
+        data-wlf-cylinder
+        class="wlf-cylinder-surface"
+        role="slider"
+        aria-label="左右拖动 3D 圆柱对焦环切换 6×6 焦点记录"
+        aria-valuemin={1}
+        aria-valuemax={count}
+        aria-valuenow={1}
+        tabindex="0"
+      >
+        <canvas data-wlf-canvas class="wlf-cylinder-canvas" aria-hidden="true"></canvas>
+      </div>
+
+      <div data-wlf-readout class="wlf-dial-readout" aria-live="polite">
+        <span data-readout-num class="font-semibold text-ink tabular-nums">01</span>
+        <span class="text-faint/60">·</span>
+        <span data-readout-code class="text-muted tabular-nums">{items[0]?.code || 'DOC. 01'}</span>
+        <span class="text-faint/60">·</span>
+        <span data-readout-dist class="text-accent tabular-nums">1.2m</span>
+      </div>
+
+      <button
+        type="button"
+        data-wlf-screen-btn
+        class="wlf-screen-ghost"
+        title="切换取景屏标线制式 (42217 / 42215 / 42204)"
+      >
+        [ <span data-wlf-screen-label>42217</span> ]
+      </button>
+    </div>
+
+    <!-- Anodized Active Specimen Control & Tag Bar -->
+    {
+      items[0] && (
+        <div class="w-full max-w-[860px] mx-auto px-4 mt-3">
+          <div class="wlf-control-bar px-4 py-2.5 flex items-center justify-between gap-3 md:grid md:grid-cols-[auto_minmax(0,1fr)_auto] md:items-center md:gap-3">
+            <div class="flex items-center gap-3 min-w-0 shrink-0">
+              <div class="inline-flex items-center gap-1 shrink-0">
+                <button
+                  type="button"
+                  data-wlf-prev
+                  class="ui-btn ui-btn--sm ui-btn--mono !min-h-[28px] !px-2.5"
+                  aria-label="上一条精选记录"
+                  title="上一帧 (←)"
+                >
+                  ←
+                </button>
+                <button
+                  type="button"
+                  data-wlf-next
+                  class="ui-btn ui-btn--sm ui-btn--mono !min-h-[28px] !px-2.5"
+                  aria-label="下一条精选记录"
+                  title="下一帧 (→)"
+                >
+                  →
+                </button>
+              </div>
+              <span class="wlf-control-divider" aria-hidden="true"></span>
+              <div class="flex items-center gap-2 font-mono text-[11px] text-muted tabular-nums shrink-0">
+                <span data-wlf-deck-counter class="inline-block w-[52px] whitespace-nowrap text-ink font-medium">
+                  01 / {String(count).padStart(2, '0')}
+                </span>
+                <span class="text-faint shrink-0" aria-hidden="true">·</span>
+                <span data-wlf-deck-code class="inline-block w-[66px] whitespace-nowrap text-ink-secondary">{items[0].code}</span>
+              </div>
+            </div>
+
+            <div class="hidden md:flex items-center gap-3 min-w-0 w-full">
+              <span class="wlf-control-divider" aria-hidden="true"></span>
+              <div
+                data-wlf-deck-tags
+                class="flex flex-nowrap items-center gap-1.5 min-w-0 flex-1 overflow-hidden"
+              >
+                {(items[0].tags || []).slice(0, 3).map((tag) => (
+                  <span class="ui-chip ui-chip--static shrink-0 whitespace-nowrap">#{tag}</span>
+                ))}
+              </div>
+            </div>
+
+            <div class="flex items-center gap-3 shrink-0">
+              <span class="hidden md:inline-block wlf-control-divider" aria-hidden="true"></span>
+              <a
+                href={items[0].url}
+                data-wlf-deck-cta
+                data-hover-preview
+                class="ui-btn ui-btn--sm ui-btn--primary ui-btn--split shrink-0 min-w-[104px] justify-between"
+              >
+                <span class="ui-btn-lbl" data-wlf-deck-cta-label>
+                  {items[0].kind.toUpperCase().startsWith('MODULE') ? '查看模块' : '阅读全文'}
+                </span>
+                <span class="ui-btn-slot" aria-hidden="true">
+                  <span class="ui-btn-arr">↗</span>
+                </span>
+              </a>
+            </div>
+          </div>
+        </div>
+      )
+    }
+  </div>
+</div>
+
+<script>
+  import { navigate } from 'astro:transitions/client';
+  import { armEssaySharedTransition, prefersReducedMotion } from '@/lib/motion';
+  import { playSound } from '@/lib/sound';
+  import type { ReelSlideItem } from './FilmAdvanceCarousel.astro';
+
+  const SCREEN_MODES = ['42217', '42215', '42204'] as const;
+  const FOCUS_DISTANCES = ['1.2m', '1.8m', '2.8m', '4.5m', '8.0m', '15m', '∞'] as const;
+  const SUB = 12;
+  const PX_PER_FRAME = 120;
+  const FRICTION = 0.925;
+
+  function initWaistLevelFinder() {
+    const root = document.getElementById('film-advance-carousel');
+    if (!root || root.dataset.bound === '1') return;
+    root.dataset.bound = '1';
+
+    const items = JSON.parse(root.dataset.items || '[]') as ReelSlideItem[];
+    const count = items.length;
+    if (count === 0) return;
+
+    const hasLoop = root.dataset.hasLoop === '1';
+    const domCards = [...root.querySelectorAll<HTMLElement>('[data-reel-card]')];
+    const totalNodes = domCards.length;
+
+    const instrument = root.querySelector<HTMLElement>('[data-wlf-instrument]');
+    const stageEl = root.querySelector<HTMLElement>('[data-wlf-stage]');
+    const track = root.querySelector<HTMLElement>('[data-reel-track]');
+    const glassEl = root.querySelector<HTMLElement>('[data-wlf-glass]');
+    const focusLabelEl = root.querySelector<HTMLElement>('[data-wlf-focus-label]');
+    const irisEl = root.querySelector<HTMLElement>('[data-reel-iris]');
+    const cylinderEl = root.querySelector<HTMLElement>('[data-wlf-cylinder]');
+    const canvasEl = root.querySelector<HTMLCanvasElement>('[data-wlf-canvas]');
+    const readoutEl = root.querySelector<HTMLElement>('[data-wlf-readout]');
+    const readoutNum = root.querySelector<HTMLElement>('[data-readout-num]');
+    const readoutCode = root.querySelector<HTMLElement>('[data-readout-code]');
+    const readoutDist = root.querySelector<HTMLElement>('[data-readout-dist]');
+    const screenBtn = root.querySelector<HTMLButtonElement>('[data-wlf-screen-btn]');
+    const screenLabel = root.querySelector<HTMLElement>('[data-wlf-screen-label]');
+    const prevBtn = root.querySelector<HTMLButtonElement>('[data-wlf-prev]');
+    const nextBtn = root.querySelector<HTMLButtonElement>('[data-wlf-next]');
+    const deckCounter = root.querySelector<HTMLElement>('[data-wlf-deck-counter]');
+    const deckCode = root.querySelector<HTMLElement>('[data-wlf-deck-code]');
+    const deckTags = root.querySelector<HTMLElement>('[data-wlf-deck-tags]');
+    const deckCta = root.querySelector<HTMLAnchorElement>('[data-wlf-deck-cta]');
+    const deckCtaLabel = root.querySelector<HTMLElement>('[data-wlf-deck-cta-label]');
+
+    if (!track || !instrument || !stageEl || totalNodes === 0) return;
+
+    let floatPos = 0;
+    let vel = 0;
+    let mode: 'idle' | 'drag' | 'coast' | 'snap' = 'idle';
+    let targetSnap = 0;
+    let activeIdx = 0;
+    let lastIntStop = 0;
+    let lastSubStop = 0;
+    let screenIdx = 0;
+    let userHasInteracted = false;
+    let nudgePlayed = false;
+    let isPointerInside = false;
+    let isSeeking = false;
+    let isCenterArmed = false;
+    let isDraggingDial = false;
+    let isDraggingTrack = false;
+    let trackMoved = false;
+    let hoverX: number | null = null;
+    let hoverFocusX: number | null = null;
+    let hoverEnergy = 0;
+    let isDialHovered = false;
+    let isDialFocused = false;
+    let expandProgress = 0;
+    let expandVel = 0;
+    let detentPulse = 0;
+    let smoothVel = 0;
+    let warpImpulse = 0;
+    let motionWarp = 0;
+    let signedWarp = 0;
+    let lastWarpTs = performance.now();
+    let lastTickTs = 0;
+    let dialFxRaf: number | null = null;
+    let lastDialFxTime = 0;
+
+    // 120Hz zero-restyle cached layout & theme tokens
+    let cachedCardStep = 300;
+    let cachedInk = '#111315';
+    let cachedAccent = '#e05320';
+    let cachedIsDark = document.documentElement.classList.contains('dark');
+    let cachedReduced = prefersReducedMotion();
+
+    let animRaf: number | null = null;
+    let nudgeRaf: number | null = null;
+    let glassRaf: number | null = null;
+    let readoutTimer: number | null = null;
+    let focusPulseTimer: number | null = null;
+    let wheelSnapTimer: number | null = null;
+    let shutterNavTimer: number | null = null;
+
+    const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+    const modReal = (idx: number) => ((Math.round(idx) % count) + count) % count;
+
+    const syncDeckBar = (idx: number) => {
+      const item = items[idx];
+      if (!item) return;
+      if (deckCounter) {
+        deckCounter.textContent = `${String(idx + 1).padStart(2, '0')} / ${String(count).padStart(2, '0')}`;
+      }
+      if (deckCode) deckCode.textContent = item.code;
+      if (deckCta) deckCta.setAttribute('href', item.url);
+      if (deckCtaLabel) {
+        deckCtaLabel.textContent = item.kind.toUpperCase().startsWith('MODULE')
+          ? '查看模块'
+          : '阅读全文';
+      }
+      if (deckTags) {
+        const nextTags = (item.tags || []).slice(0, 3);
+        deckTags.replaceChildren(
+          ...nextTags.map((tag) => {
+            const chip = document.createElement('span');
+            chip.className = 'ui-chip ui-chip--static shrink-0 whitespace-nowrap';
+            chip.textContent = `#${tag}`;
+            return chip;
+          })
+        );
+      }
+    };
+
+    const getCylinderRadius = (w: number) => {
+      if (cachedReduced) return Math.min(w * 0.44, 380);
+      const rRest = Math.min(w * 0.34, 290);
+      const rExpanded = Math.min(w * 0.482, 446);
+      return Math.max(120, Math.min(w * 0.495, rRest + (rExpanded - rRest) * expandProgress));
+    };
+
+    const getEffectivePxPerFrame = () =>
+      PX_PER_FRAME * (1 + (cachedReduced ? 0 : 0.16 * expandProgress));
+
+    const refreshCachedMetrics = () => {
+      const cardW = domCards[0]?.offsetWidth || 280;
+      const rawGap = parseFloat(getComputedStyle(stageEl).getPropertyValue('--wlf-gap'));
+      const gap = Number.isFinite(rawGap) ? rawGap : 22;
+      cachedCardStep = cardW + gap;
+    };
+
+    const refreshCachedTheme = () => {
+      const docStyle = getComputedStyle(document.documentElement);
+      cachedInk = docStyle.getPropertyValue('--ink-primary').trim() || '#111315';
+      cachedAccent = docStyle.getPropertyValue('--accent').trim() || '#e05320';
+      cachedIsDark = document.documentElement.classList.contains('dark');
+    };
+
+    refreshCachedMetrics();
+    refreshCachedTheme();
+
+    const cancelNudge = () => {
+      if (nudgeRaf !== null) {
+        window.cancelAnimationFrame(nudgeRaf);
+        nudgeRaf = null;
+      }
+    };
+
+    const updateArmedState = () => {
+      instrument.dataset.armed =
+        isCenterArmed && !isSeeking && !isDraggingDial && !isDraggingTrack ? 'true' : 'false';
+    };
+
+    const updateEngagedState = () => {
+      instrument.dataset.engaged = isSeeking ? 'seeking' : isPointerInside ? 'hover' : 'idle';
+      updateArmedState();
+    };
+
+    const setFocusState = (state: 'lock' | 'seek') => {
+      if (glassEl) glassEl.dataset.focus = state;
+      if (focusLabelEl) focusLabelEl.textContent = state === 'lock' ? '● LOCK' : '○ SEEK';
+    };
+
+    const pulseOpticalGlass = () => {
+      if (!glassEl || cachedReduced) return;
+      glassEl.classList.remove('is-focusing');
+      void glassEl.offsetWidth;
+      glassEl.classList.add('is-focusing');
+      if (focusPulseTimer) window.clearTimeout(focusPulseTimer);
+      focusPulseTimer = window.setTimeout(() => {
+        glassEl.classList.remove('is-focusing');
+      }, 420);
+    };
+
+    const wakeReadout = (pos: number, autoFade: boolean) => {
+      if (!readoutEl) return;
+      const idx = modReal(pos);
+      const item = items[idx];
+      if (!item) return;
+
+      if (readoutNum) readoutNum.textContent = String(idx + 1).padStart(2, '0');
+      if (readoutCode) readoutCode.textContent = item.code;
+      if (readoutDist) {
+        readoutDist.textContent = FOCUS_DISTANCES[idx % FOCUS_DISTANCES.length] ?? '∞';
+      }
+      readoutEl.classList.add('is-visible');
+
+      if (readoutTimer) {
+        window.clearTimeout(readoutTimer);
+        readoutTimer = null;
+      }
+      if (autoFade) {
+        readoutTimer = window.setTimeout(() => {
+          readoutTimer = null;
+          readoutEl.classList.remove('is-visible');
+        }, 680);
+      }
+    };
+
+    const stepOpticalWarp = () => {
+      const now = performance.now();
+      const dtSec = Math.min(0.032, Math.max(0.004, (now - lastWarpTs) / 1000));
+      lastWarpTs = now;
+
+      if (cachedReduced) {
+        smoothVel = 0;
+        warpImpulse = 0;
+        motionWarp = 0;
+        signedWarp = 0;
+        return;
+      }
+
+      const velTarget = mode === 'idle' ? 0 : vel;
+      smoothVel += (velTarget - smoothVel) * (1 - Math.exp(-16 * dtSec));
+      warpImpulse *= Math.exp(-6.5 * dtSec);
+      if (Math.abs(warpImpulse) < 0.004) warpImpulse = 0;
+
+      const rawMag = Math.min(1, Math.abs(smoothVel) * 2.6 + Math.abs(warpImpulse));
+      const targetMag = mode === 'idle' && Math.abs(warpImpulse) < 0.01 ? 0 : rawMag;
+      const rate = targetMag > motionWarp ? 14 : 8.5;
+      motionWarp += (targetMag - motionWarp) * (1 - Math.exp(-rate * dtSec));
+      if (mode === 'idle' && motionWarp < 0.006 && Math.abs(warpImpulse) < 0.006) {
+        motionWarp = 0;
+      }
+
+      const rawSigned = clamp(smoothVel * 2.4 + warpImpulse, -1, 1);
+      const targetSigned = mode === 'idle' && Math.abs(warpImpulse) < 0.01 ? 0 : rawSigned;
+      signedWarp += (targetSigned - signedWarp) * (1 - Math.exp(-12 * dtSec));
+      if (motionWarp === 0 && Math.abs(signedWarp) < 0.008) {
+        signedWarp = 0;
+      }
+    };
+
+    const layoutCards = () => {
+      const step = cachedCardStep;
+      const reduced = cachedReduced;
+      const phase = hasLoop ? ((floatPos % totalNodes) + totalNodes) % totalNodes : 0;
+
+      stepOpticalWarp();
+
+      for (let i = 0; i < totalNodes; i++) {
+        const el = domCards[i];
+        let d = i - phase;
+        if (hasLoop) {
+          if (d > totalNodes / 2) d -= totalNodes;
+          if (d < -totalNodes / 2) d += totalNodes;
+        }
+
+        const absD = Math.abs(d);
+        const isActive = absD < 0.35;
+        el.dataset.active = isActive ? 'true' : 'false';
+
+        if (absD > 3.6) {
+          el.style.visibility = 'hidden';
+          el.style.opacity = '0';
+          continue;
+        }
+        el.style.visibility = 'visible';
+
+        const tx = d * step;
+
+        if (reduced) {
+          el.style.opacity = isActive ? '1' : absD <= 1.5 ? '0.62' : absD <= 2.5 ? '0.38' : '0.16';
+          el.style.transform = `translate3d(calc(-50% + ${tx.toFixed(1)}px), -50%, 0)`;
+          el.style.filter = 'none';
+          el.style.setProperty('--card-warp', '0');
+          el.style.setProperty('--card-dir', '0');
+        } else {
+          let opacity: number;
+          let baseScale: number;
+          let sat: number;
+
+          if (absD <= 1) {
+            opacity = 1 - absD * 0.32;
+            baseScale = 1.015 - absD * 0.095;
+            sat = 1 - absD * 0.24;
+          } else if (absD <= 2) {
+            const t = absD - 1;
+            opacity = 0.68 - t * 0.24;
+            baseScale = 0.92 - t * 0.07;
+            sat = 0.76 - t * 0.16;
+          } else {
+            const t = Math.min(1, absD - 2);
+            opacity = Math.max(0.18, 0.44 - t * 0.24);
+            baseScale = 0.85 - t * 0.06;
+            sat = 0.6 - t * 0.14;
+          }
+
+          // Pure-GPU cylindrical lens arc, velocity lean & bold anamorphic stretch
+          const isCenterLocked = absD < 0.04 && motionWarp < 0.02;
+          if (isCenterLocked) {
+            el.style.transform = `translate3d(calc(-50% + ${tx.toFixed(1)}px), -50%, 0) scale(${baseScale.toFixed(4)})`;
+            el.style.filter = 'none';
+            el.style.setProperty('--card-warp', '0');
+            el.style.setProperty('--card-dir', '0');
+          } else {
+            const edgeFactor = Math.min(1.5, absD);
+            const rotY =
+              -Math.sign(d) * Math.min(44, absD * 16.5 + motionWarp * 17 * edgeFactor) +
+              signedWarp * 11 * Math.min(1, 0.35 + absD * 0.65);
+            const tz = -Math.min(145, absD * 46 + motionWarp * 54 * (0.35 + edgeFactor * 0.65));
+            const ty = absD * absD * (3.5 + motionWarp * 9);
+            const sx = baseScale * (1 + motionWarp * 0.16 * edgeFactor);
+            const sy = baseScale * (1 - motionWarp * 0.055 * edgeFactor);
+
+            el.style.transform = `translate3d(calc(-50% + ${tx.toFixed(1)}px), calc(-50% + ${ty.toFixed(1)}px), ${tz.toFixed(1)}px) rotateY(${rotY.toFixed(2)}deg) scale3d(${sx.toFixed(4)}, ${sy.toFixed(4)}, 1)`;
+
+            const blur =
+              absD <= 0.12 && motionWarp < 0.08
+                ? 0
+                : Math.min(
+                    4.6,
+                    Math.max(0, absD - 0.12) * 1.1 + motionWarp * 2.2 * Math.min(1.3, absD + 0.18)
+                  );
+            el.style.filter =
+              blur < 0.05 ? 'none' : `blur(${blur.toFixed(2)}px) saturate(${sat.toFixed(2)})`;
+
+            const edgePresence = absD > 0.12 ? Math.min(1, (absD - 0.12) * 0.65) : 0;
+            const cardWarp = Math.min(1, edgePresence * (0.28 + motionWarp * 0.95) + motionWarp * 0.42);
+            el.style.setProperty('--card-warp', cardWarp.toFixed(3));
+            el.style.setProperty('--card-dir', signedWarp.toFixed(3));
+          }
+
+          el.style.opacity = opacity.toFixed(3);
+        }
+        el.style.zIndex = String(10 - Math.round(absD));
+      }
+    };
+
+    const drawCylinder = () => {
+      if (!cylinderEl || !canvasEl) return;
+      const w = cylinderEl.clientWidth;
+      const h = cylinderEl.clientHeight;
+      if (!w || !h) return;
+
+      const dpr = Math.min(window.devicePixelRatio || 1, 3);
+      const cw = Math.floor(w * dpr);
+      const ch = Math.floor(h * dpr);
+      if (canvasEl.width !== cw || canvasEl.height !== ch) {
+        canvasEl.width = cw;
+        canvasEl.height = ch;
+      }
+
+      const ctx = canvasEl.getContext('2d');
+      if (!ctx) return;
+
+      ctx.save();
+      ctx.scale(dpr, dpr);
+      ctx.clearRect(0, 0, w, h);
+
+      const ink = cachedInk;
+      const accent = cachedAccent;
+      const reduced = cachedReduced;
+      const cx = w / 2;
+      const R = getCylinderRadius(w);
+      const tickSpacing = getEffectivePxPerFrame() / SUB;
+      const centerTickFloat = floatPos * SUB;
+
+      const halfArcPx = R * (Math.PI / 2);
+      const halfSteps = Math.ceil(halfArcPx / tickSpacing) + 2;
+      const baseIdx = Math.round(centerTickFloat);
+
+      const velBoost =
+        !reduced && (mode === 'drag' || mode === 'coast') ? Math.min(1, Math.abs(vel) * 2.4) : 0;
+
+      for (let i = baseIdx - halfSteps; i <= baseIdx + halfSteps; i++) {
+        const arcPx = (i - centerTickFloat) * tickSpacing;
+        const theta = arcPx / R;
+        if (Math.abs(theta) >= Math.PI / 2 - 0.04) continue;
+
+        const cosT = Math.cos(theta);
+        const x = cx + R * Math.sin(theta);
+
+        const mod = ((i % SUB) + SUB) % SUB;
+        const isMajor = mod === 0;
+        const isHalf = mod === SUB / 2;
+
+        const gHover =
+          hoverFocusX !== null && hoverEnergy > 0.002 && !reduced
+            ? hoverEnergy * Math.exp(-Math.pow(x - hoverFocusX, 2) / (2 * 52 * 52))
+            : 0;
+        const nearCenter = Math.exp(-(theta * theta) / (2 * 0.065 * 0.065));
+
+        const baseH = isMajor ? 20 : isHalf ? 13.5 : 8.5;
+        const waveLift = gHover * (isDraggingDial ? 24 : 20);
+        const expandLift = Math.max(0, expandProgress) * (isMajor ? 4.5 : 2.5);
+        const tickH =
+          (baseH + waveLift + expandLift + nearCenter * (4 + detentPulse * 5) + velBoost * 3) *
+          (0.46 + 0.54 * cosT);
+        const baseAlpha = isMajor ? (cachedIsDark ? 0.78 : 0.66) : cachedIsDark ? 0.42 : 0.32;
+        const alpha = Math.pow(cosT, 1.38) * (baseAlpha + gHover * 0.42 + nearCenter * 0.22);
+
+        const tw = ((isMajor ? 1.65 : 1.05) + gHover * 0.55) * (0.56 + 0.44 * cosT);
+        const yTop = (h - tickH) / 2 + 2 - gHover * 2.2;
+
+        const isHot =
+          (isDraggingDial && gHover > 0.52) ||
+          (isMajor && Math.abs(theta) < 0.055) ||
+          (gHover > 0.78 && isMajor);
+        ctx.globalAlpha = Math.min(0.96, alpha);
+        ctx.fillStyle = isHot ? accent : ink;
+        ctx.fillRect(x - tw / 2, yTop, tw, tickH);
+      }
+
+      // Stationary subtle pinpoint orange index mark above + detent pulse ring + micro-line below
+      ctx.globalAlpha = 0.94;
+      ctx.fillStyle = accent;
+      ctx.beginPath();
+      ctx.arc(cx, 7, 2.2 + Math.max(0, expandProgress) * 0.5 + detentPulse * 1.4, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (detentPulse > 0.02 && !reduced) {
+        ctx.save();
+        ctx.globalAlpha = detentPulse * 0.48;
+        ctx.strokeStyle = accent;
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.arc(cx, 7, 3.5 + (1 - detentPulse) * 8, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      ctx.globalAlpha = 0.92;
+      ctx.fillStyle = accent;
+      ctx.fillRect(cx - 0.75, h - 7, 1.5, 5 + detentPulse * 2);
+
+      ctx.restore();
+    };
+
+    const renderAll = () => {
+      layoutCards();
+      drawCylinder();
+    };
+
+    const stepDialFx = (now: number) => {
+      dialFxRaf = null;
+      const expandTarget = cachedReduced
+        ? 0
+        : isDraggingDial
+          ? 1.06
+          : isDialHovered || isDialFocused
+            ? 1
+            : 0;
+      const dtSec = Math.min(0.032, Math.max(0.004, (now - lastDialFxTime) / 1000));
+      lastDialFxTime = now;
+
+      // Damped spring horizontal expansion (zeta ~ 0.65 -> lively elastic bloom + settle)
+      const accel = (expandTarget - expandProgress) * 260 - expandVel * 21;
+      expandVel += accel * dtSec;
+      expandProgress += expandVel * dtSec;
+
+      // Smooth cursor wave intensity & liquid focus position tracking
+      const hoverTarget =
+        !cachedReduced && (isDialHovered || isDraggingDial) && hoverX !== null ? 1 : 0;
+      hoverEnergy += (hoverTarget - hoverEnergy) * (1 - Math.exp(-15 * dtSec));
+
+      if (hoverX !== null) {
+        if (hoverFocusX === null) {
+          hoverFocusX = hoverX;
+        } else {
+          hoverFocusX += (hoverX - hoverFocusX) * (1 - Math.exp(-28 * dtSec));
+        }
+      }
+
+      // Center detent flash decay
+      if (detentPulse > 0) {
+        detentPulse *= Math.exp(-10 * dtSec);
+        if (detentPulse < 0.005) detentPulse = 0;
+      }
+
+      const settled =
+        Math.abs(expandTarget - expandProgress) < 0.0015 &&
+        Math.abs(expandVel) < 0.002 &&
+        Math.abs(hoverTarget - hoverEnergy) < 0.002 &&
+        (hoverTarget === 0 ||
+          hoverX === null ||
+          hoverFocusX === null ||
+          Math.abs(hoverX - hoverFocusX) < 0.35) &&
+        detentPulse < 0.005;
+
+      if (settled) {
+        expandProgress = expandTarget;
+        expandVel = 0;
+        hoverEnergy = hoverTarget;
+        if (hoverTarget === 0) {
+          hoverFocusX = null;
+          hoverX = null;
+        } else if (hoverX !== null) {
+          hoverFocusX = hoverX;
+        }
+        detentPulse = 0;
+        drawCylinder();
+        return;
+      }
+
+      drawCylinder();
+      dialFxRaf = window.requestAnimationFrame(stepDialFx);
+    };
+
+    const ensureDialFx = () => {
+      if (cachedReduced) {
+        if (expandProgress !== 0 || expandVel !== 0 || hoverEnergy !== 0 || detentPulse !== 0) {
+          expandProgress = 0;
+          expandVel = 0;
+          hoverEnergy = 0;
+          detentPulse = 0;
+          drawCylinder();
+        }
+        return;
+      }
+      if (!dialFxRaf) {
+        lastDialFxTime = performance.now();
+        dialFxRaf = window.requestAnimationFrame(stepDialFx);
+      }
+    };
+
+    const syncActiveStop = (pos: number, sound = true) => {
+      const curStop = Math.round(pos);
+      const curSubStop = Math.round(pos * 4);
+      if (curStop !== lastIntStop) {
+        lastIntStop = curStop;
+        lastSubStop = curSubStop;
+        activeIdx = modReal(curStop);
+        cylinderEl?.setAttribute('aria-valuenow', String(activeIdx + 1));
+        syncDeckBar(activeIdx);
+        if (!cachedReduced) {
+          detentPulse = 1;
+          ensureDialFx();
+        }
+        if (sound && userHasInteracted) {
+          playSound('tick');
+        }
+      } else if (curSubStop !== lastSubStop) {
+        lastSubStop = curSubStop;
+        if (sound && userHasInteracted && (mode === 'drag' || mode === 'coast')) {
+          playSound('microTick');
+        }
+      }
+    };
+
+    const tickLoop = (now: number) => {
+      animRaf = null;
+      const dt = lastTickTs > 0 ? Math.min(0.05, Math.max(0.001, (now - lastTickTs) / 1000)) : 1 / 60;
+      lastTickTs = now;
+      const frames60 = dt * 60;
+
+      if (mode === 'coast') {
+        const decay = Math.pow(FRICTION, frames60);
+        floatPos += vel * ((1 - decay) / (1 - FRICTION));
+        vel *= decay;
+        syncActiveStop(floatPos, true);
+        wakeReadout(floatPos, false);
+
+        if (Math.abs(vel) < 0.012) {
+          mode = 'snap';
+          targetSnap = Math.round(floatPos);
+        }
+        renderAll();
+        animRaf = window.requestAnimationFrame(tickLoop);
+      } else if (mode === 'snap') {
+        const diff = targetSnap - floatPos;
+        if (cachedReduced || Math.abs(diff) < 0.002) {
+          floatPos = targetSnap;
+          mode = 'idle';
+          vel = 0;
+          lastTickTs = 0;
+          syncActiveStop(floatPos, true);
+          activeIdx = modReal(floatPos);
+          cylinderEl?.setAttribute('aria-valuenow', String(activeIdx + 1));
+          syncDeckBar(activeIdx);
+          isSeeking = false;
+          updateEngagedState();
+          setFocusState('lock');
+          pulseOpticalGlass();
+          wakeReadout(floatPos, true);
+          renderAll();
+          if (!cachedReduced && (motionWarp > 0.008 || Math.abs(warpImpulse) > 0.008)) {
+            animRaf = window.requestAnimationFrame(tickLoop);
+          }
+        } else {
+          const step = diff * (1 - Math.exp(-14 * dt));
+          vel = step / Math.max(0.01, frames60);
+          floatPos += step;
+          syncActiveStop(floatPos, false);
+          renderAll();
+          animRaf = window.requestAnimationFrame(tickLoop);
+        }
+      } else if (mode === 'idle' && (motionWarp > 0.008 || Math.abs(warpImpulse) > 0.008)) {
+        renderAll();
+        if (motionWarp > 0.008 || Math.abs(warpImpulse) > 0.008) {
+          animRaf = window.requestAnimationFrame(tickLoop);
+        } else {
+          lastTickTs = 0;
+        }
+      } else {
+        lastTickTs = 0;
+      }
+    };
+
+    const ensureAnim = () => {
+      if (!animRaf) {
+        lastWarpTs = performance.now();
+        lastTickTs = 0;
+        animRaf = window.requestAnimationFrame(tickLoop);
+      }
+    };
+
+    const snapToPosition = (target: number, dir: 1 | -1) => {
+      const clamped = hasLoop ? target : Math.max(0, Math.min(count - 1, target));
+      cancelNudge();
+      userHasInteracted = true;
+      isSeeking = true;
+      updateEngagedState();
+      setFocusState('seek');
+      targetSnap = clamped;
+      warpImpulse = dir * 0.85;
+      vel = dir * 0.22;
+      mode = 'snap';
+      wakeReadout(targetSnap, false);
+      ensureAnim();
+    };
+
+    const stepDirection = (delta: 1 | -1) => {
+      if (!hasLoop && (activeIdx + delta < 0 || activeIdx + delta >= count)) return;
+      snapToPosition(Math.round(floatPos) + delta, delta);
+    };
+
+    const openActiveRecord = (e?: Event) => {
+      const realIdx = modReal(floatPos);
+      const item = items[realIdx];
+      const href = item?.url || '/writing';
+      const activeCard =
+        domCards.find((c) => c.dataset.active === 'true') ||
+        domCards[realIdx];
+      const slug = activeCard?.dataset.vtEssay || '';
+
+      cancelNudge();
+      userHasInteracted = true;
+      playSound('shutter');
+      if (slug && activeCard) armEssaySharedTransition(activeCard, slug);
+
+      const isAnchorClick = Boolean(
+        e && e.type === 'click' && (e.target as Element | null)?.closest('a[href]')
+      );
+      if (cachedReduced || !irisEl) {
+        if (isAnchorClick) return;
+        e?.preventDefault();
+        try {
+          navigate(href);
+        } catch {
+          window.location.href = href;
+        }
+        return;
+      }
+
+      e?.preventDefault();
+      irisEl.classList.remove('is-flashing');
+      void irisEl.offsetWidth;
+      irisEl.classList.add('is-flashing');
+
+      if (shutterNavTimer) window.clearTimeout(shutterNavTimer);
+      shutterNavTimer = window.setTimeout(() => {
+        try {
+          navigate(href);
+        } catch {
+          window.location.href = href;
+        }
+      }, 145);
+    };
+
+    // Initial frame render
+    syncDeckBar(0);
+    const initRaf = window.requestAnimationFrame(renderAll);
+
+    // Deck stepper & primary CTA controls
+    prevBtn?.addEventListener('click', () => stepDirection(-1));
+    nextBtn?.addEventListener('click', () => stepDirection(1));
+    deckCta?.addEventListener('click', (e) => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      openActiveRecord(e);
+    });
+
+    // ResizeObserver, Theme MutationObserver & Reduced Motion Listener
+    const resizeObserver =
+      typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(() => {
+            refreshCachedMetrics();
+            renderAll();
+          })
+        : null;
+    resizeObserver?.observe(stageEl);
+    if (cylinderEl) resizeObserver?.observe(cylinderEl);
+
+    const themeObserver = new MutationObserver(() => {
+      refreshCachedTheme();
+      drawCylinder();
+    });
+    themeObserver.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['class'],
+    });
+
+    const reducedMotionMql =
+      typeof window.matchMedia === 'function'
+        ? window.matchMedia('(prefers-reduced-motion: reduce)')
+        : null;
+    const onReducedMotionChange = () => {
+      cachedReduced = prefersReducedMotion();
+      if (cachedReduced) {
+        expandProgress = 0;
+        expandVel = 0;
+        hoverEnergy = 0;
+        detentPulse = 0;
+        if (dialFxRaf !== null) {
+          window.cancelAnimationFrame(dialFxRaf);
+          dialFxRaf = null;
+        }
+      }
+      renderAll();
+    };
+    reducedMotionMql?.addEventListener('change', onReducedMotionChange);
+
+    // One-shot first-view discoverability micro-nudge (silent, auto-cancels on interaction)
+    let intersectionObserver: IntersectionObserver | null = null;
+    if (typeof IntersectionObserver !== 'undefined' && hasLoop && !cachedReduced) {
+      intersectionObserver = new IntersectionObserver(
+        (entries) => {
+          const entry = entries[0];
+          if (!entry?.isIntersecting) return;
+          intersectionObserver?.disconnect();
+          intersectionObserver = null;
+          if (nudgePlayed || userHasInteracted || cachedReduced || mode !== 'idle') return;
+          nudgePlayed = true;
+          const start = performance.now();
+          const duration = 880;
+          wakeReadout(floatPos, false);
+          const stepNudge = (now: number) => {
+            if (userHasInteracted || mode !== 'idle' || cachedReduced) {
+              nudgeRaf = null;
+              return;
+            }
+            const p = Math.min(1, (now - start) / duration);
+            if (p >= 1) {
+              nudgeRaf = null;
+              floatPos = 0;
+              renderAll();
+              wakeReadout(0, true);
+              return;
+            }
+            floatPos = Math.sin(p * Math.PI) * 0.15 * Math.pow(1 - p, 0.35);
+            renderAll();
+            nudgeRaf = window.requestAnimationFrame(stepNudge);
+          };
+          nudgeRaf = window.requestAnimationFrame(stepNudge);
+        },
+        { threshold: 0.45 }
+      );
+      intersectionObserver.observe(instrument);
+    }
+
+    // Progressive stage engagement
+    instrument.addEventListener(
+      'pointerenter',
+      () => {
+        isPointerInside = true;
+        updateEngagedState();
+      },
+      { passive: true }
+    );
+    instrument.addEventListener(
+      'pointerleave',
+      () => {
+        isPointerInside = false;
+        updateEngagedState();
+      },
+      { passive: true }
+    );
+    instrument.addEventListener('focusin', () => {
+      isPointerInside = true;
+      updateEngagedState();
+    });
+    instrument.addEventListener('focusout', () => {
+      isPointerInside = false;
+      updateEngagedState();
+    });
+
+    // Ghosted reticle switcher
+    screenBtn?.addEventListener('click', () => {
+      userHasInteracted = true;
+      screenIdx = (screenIdx + 1) % SCREEN_MODES.length;
+      const nextMode = SCREEN_MODES[screenIdx];
+      instrument.dataset.screen = nextMode;
+      if (screenLabel) screenLabel.textContent = nextMode;
+      playSound('click');
+      pulseOpticalGlass();
+    });
+
+    // Cursor-tracked Zeiss T* optical glass glare
+    if (
+      glassEl &&
+      !prefersReducedMotion() &&
+      !(window.matchMedia && window.matchMedia('(pointer: coarse)').matches)
+    ) {
+      let gx = 0;
+      let gy = 0;
+      instrument.addEventListener(
+        'pointermove',
+        (e) => {
+          const rect = glassEl.getBoundingClientRect();
+          gx = e.clientX - rect.left;
+          gy = e.clientY - rect.top;
+          if (glassRaf !== null) return;
+          glassRaf = window.requestAnimationFrame(() => {
+            glassRaf = null;
+            glassEl.style.setProperty('--glass-x', `${gx.toFixed(1)}px`);
+            glassEl.style.setProperty('--glass-y', `${gy.toFixed(1)}px`);
+            glassEl.style.setProperty('--glass-op', '1');
+          });
+        },
+        { passive: true }
+      );
+      instrument.addEventListener(
+        'pointerleave',
+        () => {
+          if (glassRaf !== null) {
+            window.cancelAnimationFrame(glassRaf);
+            glassRaf = null;
+          }
+          glassEl.style.setProperty('--glass-op', '0');
+        },
+        { passive: true }
+      );
+    }
+
+    // 1:1 Inverse Cylindrical Dial Drag + Cursor-Glued Hover/Drag Elongation (NO Click-to-Jump)
+    if (cylinderEl) {
+      let startX = 0;
+      let startY = 0;
+      let lastX = 0;
+      let lastTime = 0;
+      let dialMoved = false;
+      let gestureAxis: 'undecided' | 'x' | 'y' = 'undecided';
+
+      cylinderEl.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0 && e.pointerType === 'mouse') return;
+        cancelNudge();
+        const rect = cylinderEl.getBoundingClientRect();
+        hoverX = e.clientX - rect.left;
+        isCenterArmed = false;
+        isDraggingDial = true;
+        dialMoved = false;
+        gestureAxis = e.pointerType === 'mouse' ? 'x' : 'undecided';
+        userHasInteracted = true;
+        mode = 'drag';
+        vel = 0;
+        updateArmedState();
+        if (animRaf) {
+          window.cancelAnimationFrame(animRaf);
+          animRaf = null;
+        }
+        startX = e.clientX;
+        startY = e.clientY;
+        lastX = e.clientX;
+        lastTime = performance.now();
+        cylinderEl.classList.add('is-scrubbing');
+        if (e.pointerType === 'mouse') {
+          cylinderEl.setPointerCapture(e.pointerId);
+        }
+        ensureDialFx();
+      });
+
+      cylinderEl.addEventListener(
+        'pointermove',
+        (e) => {
+          const rect = cylinderEl.getBoundingClientRect();
+          hoverX = e.clientX - rect.left;
+          ensureDialFx();
+
+          if (!isDraggingDial) {
+            return;
+          }
+
+          const now = performance.now();
+          const dt = Math.max(8, now - lastTime);
+
+          if (gestureAxis === 'undecided') {
+            const dxTotal = e.clientX - startX;
+            const dyTotal = e.clientY - startY;
+            if (Math.hypot(dxTotal, dyTotal) < 6) {
+              lastX = e.clientX;
+              lastTime = now;
+              return;
+            }
+            if (Math.abs(dyTotal) > Math.abs(dxTotal) * 1.15) {
+              gestureAxis = 'y';
+              isDraggingDial = false;
+              mode = 'idle';
+              cylinderEl.classList.remove('is-scrubbing');
+              ensureDialFx();
+              return;
+            }
+            gestureAxis = 'x';
+            if (!cylinderEl.hasPointerCapture(e.pointerId)) {
+              cylinderEl.setPointerCapture(e.pointerId);
+            }
+          }
+
+          if (Math.abs(e.clientX - startX) > 3) {
+            dialMoved = true;
+            if (!isSeeking) {
+              isSeeking = true;
+              setFocusState('seek');
+              updateEngagedState();
+            }
+          }
+
+          if (dialMoved) {
+            const R = getCylinderRadius(rect.width);
+            const cx = rect.width / 2;
+            const aPrev = Math.asin(clamp((lastX - rect.left - cx) / R, -0.94, 0.94));
+            const aCur = Math.asin(clamp((e.clientX - rect.left - cx) / R, -0.94, 0.94));
+            const dArc = R * (aCur - aPrev);
+            const dFrames = -dArc / getEffectivePxPerFrame();
+
+            floatPos += dFrames;
+            if (!hasLoop) floatPos = clamp(floatPos, 0, Math.max(0, count - 1));
+
+            const instantVel = dFrames * (16.67 / dt);
+            vel = vel * 0.55 + instantVel * 0.45;
+
+            syncActiveStop(floatPos, true);
+            wakeReadout(floatPos, false);
+            renderAll();
+          }
+
+          lastX = e.clientX;
+          lastTime = now;
+        },
+        { passive: true }
+      );
+
+      const finishDialDrag = (e?: PointerEvent) => {
+        if (!isDraggingDial) return;
+        isDraggingDial = false;
+        cylinderEl.classList.remove('is-scrubbing');
+        if (e && cylinderEl.hasPointerCapture(e.pointerId)) {
+          cylinderEl.releasePointerCapture(e.pointerId);
+        }
+        ensureDialFx();
+
+        if (!dialMoved) {
+          mode = 'idle';
+          return;
+        }
+
+        if (Math.abs(vel) > 0.024 && hasLoop) {
+          mode = 'coast';
+        } else {
+          mode = 'snap';
+          targetSnap = hasLoop
+            ? Math.round(floatPos)
+            : clamp(Math.round(floatPos), 0, Math.max(0, count - 1));
+        }
+        ensureAnim();
+      };
+
+      cylinderEl.addEventListener('pointerup', finishDialDrag);
+      cylinderEl.addEventListener('pointercancel', finishDialDrag);
+
+      cylinderEl.addEventListener(
+        'pointerenter',
+        (e) => {
+          const rect = cylinderEl.getBoundingClientRect();
+          hoverX = e.clientX - rect.left;
+          isDialHovered = true;
+          ensureDialFx();
+        },
+        { passive: true }
+      );
+
+      cylinderEl.addEventListener(
+        'pointerleave',
+        () => {
+          isDialHovered = false;
+          ensureDialFx();
+        },
+        { passive: true }
+      );
+
+      cylinderEl.addEventListener('focus', () => {
+        isDialFocused = true;
+        ensureDialFx();
+      });
+
+      cylinderEl.addEventListener('blur', () => {
+        isDialFocused = false;
+        ensureDialFx();
+      });
+
+      cylinderEl.addEventListener(
+        'wheel',
+        (e) => {
+          if (Math.abs(e.deltaX) <= Math.abs(e.deltaY) || Math.abs(e.deltaX) < 0.5) return;
+          e.preventDefault();
+          cancelNudge();
+          if (animRaf) {
+            window.cancelAnimationFrame(animRaf);
+            animRaf = null;
+          }
+          userHasInteracted = true;
+          isSeeking = true;
+          setFocusState('seek');
+          updateEngagedState();
+          mode = 'drag';
+          const dw = e.deltaX / PX_PER_FRAME;
+          floatPos += dw;
+          vel = vel * 0.45 + dw * 0.75;
+          if (!hasLoop) floatPos = clamp(floatPos, 0, Math.max(0, count - 1));
+          syncActiveStop(floatPos, true);
+          wakeReadout(floatPos, false);
+          renderAll();
+
+          if (wheelSnapTimer) window.clearTimeout(wheelSnapTimer);
+          wheelSnapTimer = window.setTimeout(() => {
+            mode = 'snap';
+            targetSnap = hasLoop
+              ? Math.round(floatPos)
+              : clamp(Math.round(floatPos), 0, Math.max(0, count - 1));
+            ensureAnim();
+          }, 95);
+        },
+        { passive: false }
+      );
+
+      cylinderEl.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          stepDirection(-1);
+        } else if (e.key === 'ArrowRight') {
+          e.preventDefault();
+          stepDirection(1);
+        } else if (e.key === 'Enter') {
+          e.preventDefault();
+          openActiveRecord(e);
+        }
+      });
+    }
+
+    // Slide-Only Drag on 6x6 Card Strip (Deferred Pointer Capture Protects Links & Mobile Vertical Scroll)
+    {
+      let startX = 0;
+      let startY = 0;
+      let lastX = 0;
+      let lastTime = 0;
+      let gestureAxis: 'undecided' | 'x' | 'y' = 'undecided';
+
+      track.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0 && e.pointerType === 'mouse') return;
+        cancelNudge();
+        isCenterArmed = false;
+        isDraggingTrack = true;
+        trackMoved = false;
+        gestureAxis = e.pointerType === 'mouse' ? 'x' : 'undecided';
+        userHasInteracted = true;
+        mode = 'drag';
+        vel = 0;
+        updateArmedState();
+        if (animRaf) {
+          window.cancelAnimationFrame(animRaf);
+          animRaf = null;
+        }
+        startX = e.clientX;
+        startY = e.clientY;
+        lastX = e.clientX;
+        lastTime = performance.now();
+      });
+
+      track.addEventListener('pointermove', (e) => {
+        if (!isDraggingTrack) return;
+        const now = performance.now();
+        const dx = e.clientX - lastX;
+        const dt = Math.max(8, now - lastTime);
+        lastX = e.clientX;
+        lastTime = now;
+
+        if (gestureAxis === 'undecided') {
+          const dxTotal = e.clientX - startX;
+          const dyTotal = e.clientY - startY;
+          if (Math.hypot(dxTotal, dyTotal) < 6) return;
+          if (Math.abs(dyTotal) > Math.abs(dxTotal) * 1.15) {
+            gestureAxis = 'y';
+            isDraggingTrack = false;
+            mode = 'idle';
+            return;
+          }
+          gestureAxis = 'x';
+        }
+
+        if (!trackMoved && Math.abs(e.clientX - startX) > 4) {
+          trackMoved = true;
+          track.classList.add('is-dragging');
+          isSeeking = true;
+          setFocusState('seek');
+          updateEngagedState();
+          if (!track.hasPointerCapture(e.pointerId)) {
+            track.setPointerCapture(e.pointerId);
+          }
+        }
+
+        if (!trackMoved) return;
+
+        const dFrames = -dx / cachedCardStep;
+        floatPos += dFrames;
+        if (!hasLoop) floatPos = clamp(floatPos, 0, Math.max(0, count - 1));
+
+        const instantVel = dFrames * (16.67 / dt);
+        vel = vel * 0.55 + instantVel * 0.45;
+
+        syncActiveStop(floatPos, true);
+        wakeReadout(floatPos, false);
+        renderAll();
+      });
+
+      const finishTrackDrag = (e?: PointerEvent) => {
+        if (!isDraggingTrack) return;
+        isDraggingTrack = false;
+        track.classList.remove('is-dragging');
+        if (e && track.hasPointerCapture(e.pointerId)) {
+          track.releasePointerCapture(e.pointerId);
+        }
+
+        if (!trackMoved) {
+          mode = 'idle';
+          return;
+        }
+
+        if (Math.abs(vel) > 0.024 && hasLoop) {
+          mode = 'coast';
+        } else {
+          mode = 'snap';
+          targetSnap = hasLoop
+            ? Math.round(floatPos)
+            : clamp(Math.round(floatPos), 0, Math.max(0, count - 1));
+        }
+        ensureAnim();
+      };
+
+      track.addEventListener('pointerup', finishTrackDrag);
+      track.addEventListener('pointercancel', finishTrackDrag);
+
+      track.addEventListener(
+        'wheel',
+        (e) => {
+          if (Math.abs(e.deltaX) <= Math.abs(e.deltaY) || Math.abs(e.deltaX) < 0.5) return;
+          e.preventDefault();
+          cancelNudge();
+          if (animRaf) {
+            window.cancelAnimationFrame(animRaf);
+            animRaf = null;
+          }
+          userHasInteracted = true;
+          isSeeking = true;
+          setFocusState('seek');
+          updateEngagedState();
+          mode = 'drag';
+          const dw = e.deltaX / cachedCardStep;
+          floatPos += dw;
+          vel = vel * 0.45 + dw * 0.75;
+          if (!hasLoop) floatPos = clamp(floatPos, 0, Math.max(0, count - 1));
+          syncActiveStop(floatPos, true);
+          wakeReadout(floatPos, false);
+          renderAll();
+
+          if (wheelSnapTimer) window.clearTimeout(wheelSnapTimer);
+          wheelSnapTimer = window.setTimeout(() => {
+            mode = 'snap';
+            targetSnap = hasLoop
+              ? Math.round(floatPos)
+              : clamp(Math.round(floatPos), 0, Math.max(0, count - 1));
+            ensureAnim();
+          }, 95);
+        },
+        { passive: false }
+      );
+    }
+
+    // Active center card hover/focus half-press shutter arming + peeking card step + link clicks
+    domCards.forEach((card, domIdx) => {
+      card.addEventListener(
+        'pointerenter',
+        () => {
+          if (card.dataset.active === 'true') {
+            isCenterArmed = true;
+            updateArmedState();
+          }
+        },
+        { passive: true }
+      );
+      card.addEventListener(
+        'pointerleave',
+        () => {
+          if (isCenterArmed) {
+            isCenterArmed = false;
+            updateArmedState();
+          }
+        },
+        { passive: true }
+      );
+      card.addEventListener('focusin', () => {
+        if (card.dataset.active === 'true') {
+          isCenterArmed = true;
+          updateArmedState();
+        }
+      });
+      card.addEventListener('focusout', () => {
+        if (isCenterArmed) {
+          isCenterArmed = false;
+          updateArmedState();
+        }
+      });
+      card.addEventListener('click', (e) => {
+        if (trackMoved) {
+          e.preventDefault();
+          return;
+        }
+        if (card.dataset.active !== 'true') {
+          e.preventDefault();
+          const phase = hasLoop ? ((floatPos % totalNodes) + totalNodes) % totalNodes : floatPos;
+          let d = domIdx - phase;
+          if (hasLoop) {
+            if (d > totalNodes / 2) d -= totalNodes;
+            if (d < -totalNodes / 2) d += totalNodes;
+          }
+          if (d !== 0) {
+            snapToPosition(Math.round(floatPos + d), d > 0 ? 1 : -1);
+          }
+          return;
+        }
+        const mouseEv = e as MouseEvent;
+        if (mouseEv.metaKey || mouseEv.ctrlKey || mouseEv.shiftKey || mouseEv.altKey) return;
+        openActiveRecord(e);
+      });
+    });
+
+    track.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        stepDirection(-1);
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        stepDirection(1);
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        openActiveRecord(e);
+      }
+    });
+
+    document.addEventListener(
+      'astro:before-swap',
+      () => {
+        resizeObserver?.disconnect();
+        themeObserver.disconnect();
+        intersectionObserver?.disconnect();
+        reducedMotionMql?.removeEventListener('change', onReducedMotionChange);
+        window.cancelAnimationFrame(initRaf);
+        cancelNudge();
+        if (animRaf !== null) window.cancelAnimationFrame(animRaf);
+        if (dialFxRaf !== null) window.cancelAnimationFrame(dialFxRaf);
+        if (glassRaf !== null) window.cancelAnimationFrame(glassRaf);
+        if (readoutTimer) window.clearTimeout(readoutTimer);
+        if (focusPulseTimer) window.clearTimeout(focusPulseTimer);
+        if (wheelSnapTimer) window.clearTimeout(wheelSnapTimer);
+        if (shutterNavTimer) window.clearTimeout(shutterNavTimer);
+      },
+      { once: true }
+    );
+  }
+
+  document.addEventListener('astro:page-load', initWaistLevelFinder);
+</script>

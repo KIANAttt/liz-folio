@@ -1,0 +1,1122 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import type { ConsoleItem } from '@/lib/console-types';
+import BootDeckOverlay from '@/components/instrument/BootDeckOverlay.astro';
+import IslandConsoleHub from '@/components/instrument/IslandConsoleHub.astro';
+import FilmAdvanceCarousel, { type ReelSlideItem } from '@/components/instrument/FilmAdvanceCarousel.astro';
+import CartridgeArtwork from '@/components/projects/CartridgeArtwork.astro';
+import { SITE, getLabKindMeta, getUptimeDays, getWritingCategoryMeta } from '@/config/site';
+import { TELEMETRY, WEEKDAYS, buildExposureCalendar, fetchGitHubContributions } from '@/data/telemetry';
+import { estimateReadingMinutes } from '@/lib/reading-time';
+import '@fontsource-variable/doto/full.css';
+import '@/styles/home.css';
+import '@/styles/exposure.css';
+
+const essays = (await getCollection('writing', ({ data }) => !data.draft)).sort(
+  (a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf()
+);
+const dailyLogs = (await getCollection('daily', ({ data }) => !data.draft)).sort(
+  (a, b) => b.data.date.valueOf() - a.data.date.valueOf()
+);
+const allLabSpecimens = SITE.modules.lab
+  ? (await getCollection('lab', ({ data }) => !data.draft)).sort(
+      (a, b) => b.data.date.valueOf() - a.data.date.valueOf()
+    )
+  : [];
+const featuredLabSpecimens = allLabSpecimens.slice(0, 2);
+const allProjects = (await getCollection('projects')).sort(
+  (a, b) => a.data.order - b.data.order
+);
+const allFeaturedProjects = allProjects.filter((p) => p.data.featured);
+const projects = allFeaturedProjects.slice(0, 2);
+
+const formatDate = (d: Date) => d.toISOString().slice(0, 10);
+
+const writingCatCounts = new Map<string, number>();
+for (const e of essays) {
+  writingCatCounts.set(e.data.category, (writingCatCounts.get(e.data.category) ?? 0) + 1);
+}
+const homeWritingCategories = SITE.writingCategories.filter(
+  (c) => (writingCatCounts.get(c.id) ?? 0) > 0
+);
+
+const statusLabelMap: Record<string, string> = {
+  ACTIVE: '进行中',
+  SHIPPED: '已发布',
+  EXPERIMENT: '实验',
+  PROTOTYPE: '原型',
+  DEPRECATED: '已归档',
+};
+
+const getProjectStatusTone = (status: string) => {
+  if (status === 'ACTIVE') return 'active';
+  if (status === 'EXPERIMENT' || status === 'PROTOTYPE') return 'experimental';
+  return 'shipped';
+};
+
+const toLogAnchor = (id: string) =>
+  id
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+
+const extractPlainExcerpt = (body: string | undefined, fallback: string) => {
+  const cleaned = (body || '')
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/^#+\s+/gm, '')
+    .replace(/[*_`>#~]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!cleaned) return fallback;
+  return cleaned.length > 90 ? `${cleaned.slice(0, 90).trim()}…` : cleaned;
+};
+
+const consoleDaily: ConsoleItem[] = dailyLogs.map((d, i) => ({
+  code: d.data.logId,
+  title: d.data.title,
+  subtitle: extractPlainExcerpt(d.body, `${formatDate(d.data.date)} · ${d.data.coords}`),
+  meta: `${formatDate(d.data.date)} · ${d.data.mood}`,
+  counter: `02.${String(i + 1).padStart(2, '0')}.00`,
+  url: `/daily#${toLogAnchor(d.data.logId)}`,
+}));
+
+const consoleProjects: ConsoleItem[] = allProjects.map((p, i) => ({
+  code: p.data.vol,
+  title: p.data.title,
+  subtitle: p.data.tagline || p.data.description,
+  meta: `${p.data.status} · ${p.data.year}`,
+  counter: `03.${String(i + 1).padStart(2, '0')}.00`,
+  url: p.data.demoUrl || `/projects#${p.id}`,
+}));
+
+const essayArtworkMap: Record<string, ReelSlideItem['artwork']> = {
+  'DOC. 01': 'tape-synth',
+  'DOC. 02': 'llm-pipeline',
+  'DOC. 03': 'ring-scope',
+  'DOC. 04': 'state-grid',
+  'DOC. 05': 'state-grid',
+  'DOC. 06': 'knowledge-graph',
+  'DOC. 07': 'token-loom',
+  'DOC. 08': 'scorecard-curve',
+  'DOC. 09': 'token-loom',
+  'DOC. 10': 'multimodal-index',
+  'DOC. 11': 'tape-synth',
+};
+
+const featuredEssays = essays.filter((e) => e.data.featured);
+const curatedEssays = featuredEssays.length > 0 ? featuredEssays : essays.slice(0, 3);
+
+const featuredEssaySlides: ReelSlideItem[] = curatedEssays.map((e, i) => {
+  const code = e.data.trackId || String(i + 1).padStart(2, '0');
+  const mins = estimateReadingMinutes(e.body, e.data.readingMinutes);
+  const cat = getWritingCategoryMeta(e.data.category);
+  return {
+    code,
+    kind: `${cat.shortLabel} ESSAY`,
+    series: e.data.series || cat.label,
+    title: e.data.title,
+    summary: e.data.summary,
+    tags: e.data.tags.slice(0, 3),
+    stamp: `00.0${i + 1}.${e.data.counterStamp.slice(-2)}`,
+    meta: `${formatDate(e.data.pubDate)} · ${mins} MIN`,
+    url: `/writing/${e.id}`,
+    artwork: (e.data.trackId ? essayArtworkMap[e.data.trackId] : undefined) ?? 'token-loom',
+    cover: e.data.cover,
+    coverAlt: e.data.coverAlt,
+  };
+});
+
+const usedEssayUrls = new Set(featuredEssaySlides.map((s) => s.url));
+const uniqueProjectsForReel = [
+  ...allFeaturedProjects.filter((p) => !p.data.demoUrl || !usedEssayUrls.has(p.data.demoUrl)),
+  ...allProjects.filter((p) => !p.data.featured && (!p.data.demoUrl || !usedEssayUrls.has(p.data.demoUrl))),
+];
+const featuredProjectSlides: ReelSlideItem[] = uniqueProjectsForReel.slice(0, 3).map((p) => ({
+  code: p.data.vol,
+  kind: `MODULE · ${p.data.status}`,
+  series: p.data.category,
+  title: p.data.title,
+  summary: p.data.description,
+  tags: p.data.stack.slice(0, 3),
+  stamp: p.data.year,
+  meta: p.data.stack.slice(0, 2).join(' · '),
+  url: p.data.demoUrl || `/projects#${p.id}`,
+  artwork: p.data.artwork,
+  cover: p.data.cover,
+  coverAlt: p.data.coverAlt,
+}));
+
+const reelSlides: ReelSlideItem[] = [];
+const maxCuratedLen = Math.max(featuredEssaySlides.length, featuredProjectSlides.length);
+for (let i = 0; i < maxCuratedLen; i++) {
+  if (featuredEssaySlides[i]) reelSlides.push(featuredEssaySlides[i]);
+  if (featuredProjectSlides[i]) reelSlides.push(featuredProjectSlides[i]);
+}
+
+const consoleRecords: ConsoleItem[] = reelSlides.map((s, i) => ({
+  code: s.code,
+  title: s.title,
+  subtitle: s.summary,
+  meta: s.meta,
+  counter: `00.${String(i + 1).padStart(2, '0')}.${String(i + 1).padStart(2, '0')}`,
+  url: s.url,
+}));
+
+const githubContributions = await fetchGitHubContributions('KIANAttt');
+const calendar = buildExposureCalendar([
+  ...essays.map(({ data, id }) => ({
+    date: formatDate(data.pubDate), kind: 'writing' as const, title: data.title, url: `/writing/${id}`,
+  })),
+  ...dailyLogs.map(({ data }) => ({
+    date: formatDate(data.date), kind: 'daily' as const, title: data.title, url: `/daily#${toLogAnchor(data.logId)}`,
+  })),
+  ...allLabSpecimens.map(({ data, id }) => ({
+    date: formatDate(data.date), kind: 'lab' as const, title: data.title, url: `/lab/${id}`,
+  })),
+], new Date(), githubContributions);
+const { days, months, stats } = calendar;
+const metrics = [
+  ['EVENTS', stats.events.toLocaleString('en-US')],
+  ['ACTIVE DAYS', `${stats.activeDays} / ${stats.totalDays}`],
+  ['STREAK', `${stats.streak} DAYS`],
+  ['RECORDS', String(stats.records)],
+];
+
+const uptimeDays = getUptimeDays();
+
+const firstSelected = reelSlides[0];
+const islandSelectedPreview = {
+  code: firstSelected?.code || 'DOC. 01',
+  title: firstSelected?.title || '精选记录',
+  summary: firstSelected?.summary || '',
+  meta: firstSelected?.meta || '',
+  url: firstSelected?.url || '/writing',
+};
+
+const islandSelectedFrames = reelSlides.map((s) => ({
+  code: s.code,
+  title: s.title,
+  summary: s.summary,
+  meta: s.meta,
+  url: s.url,
+  kind: s.kind,
+}));
+
+const islandLatestEssays = essays.slice(0, 4).map((e, i) => ({
+  code: e.data.trackId || String(i + 1).padStart(2, '0'),
+  title: e.data.title,
+  summary: e.data.summary,
+  meta: `${estimateReadingMinutes(e.body, e.data.readingMinutes)} MIN`,
+  url: `/writing/${e.id}`,
+}));
+
+const islandLabPreviews = allLabSpecimens.slice(0, 3).map((item) => {
+  const kindMeta = getLabKindMeta(item.data.kind);
+  return {
+    code: item.data.specimenId,
+    title: item.data.title,
+    summary: item.data.summary,
+    meta: kindMeta.shortLabel,
+    url: `/lab/${item.id}`,
+  };
+});
+
+const islandProjectPreviews = allFeaturedProjects.slice(0, 3).map((p) => ({
+  vol: p.data.vol,
+  title: p.data.title,
+  tagline: p.data.tagline,
+  status: p.data.status,
+  url: p.data.demoUrl || `/projects#${p.id}`,
+}));
+
+const firstDaily = dailyLogs[0];
+const islandDailyPreview = {
+  logId: firstDaily?.data.logId || 'LOG. 01',
+  title: firstDaily?.data.title || '日常随笔',
+  date: firstDaily ? formatDate(firstDaily.data.date) : '',
+  mood: firstDaily?.data.mood || 'FOCUSED',
+};
+
+const firstProj = projects[0];
+const islandProjectPreview = {
+  vol: firstProj?.data.vol || 'VOL. 01',
+  title: firstProj?.data.title || 'Module',
+  tagline: firstProj?.data.tagline || '',
+  status: firstProj?.data.status || 'SHIPPED',
+};
+
+---
+
+<BaseLayout title={SITE.title} description={SITE.description} fullBleed>
+  <BootDeckOverlay records={consoleRecords} dailyItems={consoleDaily} projectItems={consoleProjects} />
+
+  <!-- Continuous Editorial Flow -->
+  <div id="flow-stage" data-flow-stage class="flow-stage">
+    <!-- ACT 2 / SECTION 0: 01 / HUB (LIZ.07 Connected Island Console Hub) -->
+    <section
+      data-scroll-section="01 / HUB"
+      class="flow-section is-revealed w-full border-b border-hairline/70"
+    >
+      <div class="max-w-[1220px] mx-auto px-4 sm:px-8">
+        <IslandConsoleHub
+          selectedCount={reelSlides.length}
+          selectedPreview={islandSelectedPreview}
+          selectedFrames={islandSelectedFrames}
+          essayCount={essays.length}
+          latestEssays={islandLatestEssays}
+          dailyPreview={islandDailyPreview}
+          labPreviews={islandLabPreviews}
+          projectPreview={islandProjectPreview}
+          projectPreviews={islandProjectPreviews}
+          calendar={calendar}
+          uptimeDays={uptimeDays}
+        />
+      </div>
+    </section>
+
+    <!-- ACT 3 / SECTION 1: 02 / SELECTED (6x6 Medium-Format Optical Viewfinder) -->
+    <section
+      data-scroll-section="02 / SELECTED"
+      class="flow-section w-full border-b border-hairline/70 overflow-x-clip py-14 sm:py-16 lg:py-20"
+    >
+      <div class="max-w-[960px] w-full mx-auto px-4 sm:px-8 relative z-10">
+        <div class="flex flex-wrap items-end justify-between gap-4 pb-5">
+          <div class="plot-mask">
+            <div class="plot-mask-inner space-y-2" style="--plot-i: 0;">
+              <div class="ui-kicker">
+                <span class="ui-kicker-dot" aria-hidden="true"></span>
+                <span>02 · SELECTED</span>
+              </div>
+              <h2 class="font-display text-[22px] sm:text-[26px] font-semibold tracking-[-0.025em] leading-[1.2] text-ink">
+                精选 {reelSlides.length} 帧：文章与项目
+              </h2>
+            </div>
+          </div>
+          <span
+            class="plot-item font-mono text-[11px] tracking-[0.08em] text-faint tabular-nums"
+            style="--plot-i: 0;"
+          >
+            6×6 · {reelSlides.length} FRAMES
+          </span>
+        </div>
+        <div class="plot-rule h-px bg-hairline/80 w-full" style="--plot-i: 0;"></div>
+      </div>
+
+      <div class="plot-item w-full mt-6 sm:mt-8 relative z-10" style="--plot-i: 2;">
+        <FilmAdvanceCarousel items={reelSlides} />
+      </div>
+    </section>
+
+    <!-- SECTION 2: 03 / WRITING -->
+    <section
+      data-scroll-section="03 / WRITING"
+      class="flow-section w-full border-b border-hairline/70 py-20 sm:py-28"
+    >
+      <div class="max-w-[960px] w-full mx-auto px-4 sm:px-8 relative z-10">
+        <div class="flex flex-wrap items-end justify-between gap-4 pb-5">
+          <div class="plot-mask">
+            <div class="plot-mask-inner space-y-2" style="--plot-i: 0;">
+              <div class="ui-kicker">
+                <span>03 · WRITING</span>
+              </div>
+              <h2 class="font-display text-[22px] sm:text-[26px] font-semibold tracking-[-0.025em] leading-[1.2] text-ink">
+                技术文章与手记
+              </h2>
+            </div>
+          </div>
+          <div class="plot-item" style="--plot-i: 0;">
+            <a href="/writing" class="ui-btn ui-btn--sm">
+              <svg
+                width="13"
+                height="13"
+                viewBox="0 0 16 16"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="opacity-75"
+                aria-hidden="true"
+              >
+                <path d="M3 2.5h7.5L13 5v8.5H3z" />
+                <path d="M5.5 7.5h5M5.5 10.5h3.5" />
+              </svg>
+              <span>全部 {essays.length} 篇文章</span>
+              <span aria-hidden="true">→</span>
+            </a>
+          </div>
+        </div>
+
+        <!-- Inline Client-Side Category Filter Bar -->
+        {
+          homeWritingCategories.length > 1 && (
+            <div
+              id="home-writing-filters"
+              class="plot-item pb-5 flex flex-wrap items-center justify-between gap-3"
+              style="--plot-i: 0;"
+            >
+              <div class="ui-seg-group" role="group" aria-label="按文章分类筛选">
+                <button
+                  type="button"
+                  data-hw-cat="ALL"
+                  aria-pressed="true"
+                  class="ui-seg-btn"
+                >
+                  <span>全部</span>
+                  <span class="ui-seg-count">{essays.length}</span>
+                </button>
+                {homeWritingCategories.map((cat) => (
+                  <button
+                    type="button"
+                    data-hw-cat={cat.id}
+                    aria-pressed="false"
+                    class="ui-seg-btn"
+                  >
+                    <span>{cat.label}</span>
+                    <span class="ui-seg-count">{writingCatCounts.get(cat.id) ?? 0}</span>
+                  </button>
+                ))}
+              </div>
+
+              <span class="font-mono text-[11px] text-muted tabular-nums">
+                <span id="hw-visible-count" class="text-ink font-medium">{essays.length}</span>
+                <span class="text-faint mx-0.5">/</span>
+                <span>{essays.length}</span>
+              </span>
+            </div>
+          )
+        }
+
+        <div class="plot-rule h-px bg-hairline/80 w-full" style="--plot-i: 0;"></div>
+
+        <div id="home-writing-list-wrap" data-hover-pill-list class="relative">
+          <div class="divide-y divide-hairline/75">
+            {
+              essays.map((entry, idx) => {
+                const code = entry.data.trackId || String(idx + 1).padStart(2, '0');
+                const mins = estimateReadingMinutes(entry.body, entry.data.readingMinutes);
+                const cat = getWritingCategoryMeta(entry.data.category);
+                return (
+                  <a
+                    href={`/writing/${entry.id}`}
+                    data-hw-row
+                    data-category={entry.data.category}
+                    data-hover-pill-item
+                    data-vt-essay={entry.id}
+                    class="plot-item py-6 sm:py-7 px-3 -mx-3 rounded-[10px] transition-colors group grid grid-cols-[68px_minmax(0,1fr)] sm:grid-cols-[80px_minmax(0,1fr)_auto] gap-x-5 sm:gap-x-6 gap-y-2.5 items-start"
+                    style={`--plot-i: ${idx + 1};`}
+                  >
+                    <span
+                      data-vt-role="code"
+                      class="font-mono text-[13px] sm:text-[14px] font-medium tracking-[0.04em] text-faint group-hover:text-ink transition-colors tabular-nums pt-1 whitespace-nowrap"
+                    >
+                      {code}
+                    </span>
+
+                    <div class="min-w-0">
+                      <div class="flex flex-wrap items-center gap-2 font-mono text-[11px] tracking-[0.06em] uppercase text-muted mb-1.5">
+                        <span>{cat.label}</span>
+                        {entry.data.series && (
+                          <>
+                            <span class="text-faint" aria-hidden="true">/</span>
+                            <span class="text-ink-secondary">{entry.data.series}</span>
+                          </>
+                        )}
+                        {idx === 0 && (
+                          <span class="inline-flex items-center px-1.5 py-[2px] rounded-full border border-accent/35 bg-accent/[0.08] text-[9.5px] font-medium tracking-[0.08em] text-accent leading-none">
+                            LATEST
+                          </span>
+                        )}
+                      </div>
+                      <h3 class="font-display text-[18px] sm:text-[20px] font-semibold tracking-[-0.02em] leading-[1.32] text-ink">
+                        <span
+                          data-vt-role="title"
+                          class="group-hover:text-accent transition-colors duration-150"
+                        >
+                          {entry.data.title}
+                        </span>
+                      </h3>
+                      <p class="text-[14px] text-ink-secondary mt-2 leading-[1.68] line-clamp-2 max-w-[62ch]">
+                        {entry.data.summary}
+                      </p>
+                      {entry.data.tags.length > 0 && (
+                        <div class="flex flex-wrap items-center gap-x-3 gap-y-1 mt-2.5 font-mono text-[11px] text-muted/80">
+                          {entry.data.tags.slice(0, 3).map((tag) => (
+                            <span>#{tag}</span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    <div class="col-start-2 sm:col-start-3 font-mono text-[11.5px] text-muted tabular-nums flex sm:flex-col sm:items-end items-center gap-2.5 sm:gap-1 pt-0.5 sm:pt-1 shrink-0">
+                      <span>{formatDate(entry.data.pubDate)}</span>
+                      <span class="text-faint sm:hidden" aria-hidden="true">·</span>
+                      <span class="inline-flex items-center gap-1 text-ink-secondary">
+                        <svg
+                          width="12"
+                          height="12"
+                          viewBox="0 0 16 16"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="1.45"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                          class="opacity-70 shrink-0"
+                          aria-hidden="true"
+                        >
+                          <circle cx="8" cy="8" r="6" />
+                          <path d="M8 4.8V8l2.2 1.4" />
+                        </svg>
+                        <span>{mins} min</span>
+                        <span
+                          class="text-faint group-hover:text-ink group-hover:translate-x-0.5 transition-all"
+                          aria-hidden="true"
+                        >
+                          →
+                        </span>
+                      </span>
+                    </div>
+                  </a>
+                );
+              })
+            }
+          </div>
+        </div>
+
+        <div class="plot-rule h-px bg-hairline/80 w-full" style={`--plot-i: ${essays.length};`}></div>
+      </div>
+    </section>
+
+    <!-- SECTION 3: 04 / FIELD (2 Equal-Height CAD Hardware Plates + Frameless Swiss Ledgers) -->
+    <section
+      data-scroll-section="04 / FIELD"
+      class="flow-section w-full border-b border-hairline/70 py-20 sm:py-28"
+    >
+      <div class="max-w-[960px] w-full mx-auto px-4 sm:px-8 relative z-10">
+        <div>
+          <div class="flex flex-wrap items-end justify-between gap-4 pb-6">
+            <div class="plot-mask">
+              <div class="plot-mask-inner space-y-2" style="--plot-i: 0;">
+                <div class="ui-kicker">
+                  <span>04 · FIELD</span>
+                </div>
+                <h2 class="font-display text-[22px] sm:text-[26px] font-semibold tracking-[-0.025em] leading-[1.2] text-ink">
+                  随笔、实验与模块
+                </h2>
+              </div>
+            </div>
+          </div>
+          <div class="plot-rule h-px bg-hairline/80 w-full" style="--plot-i: 0;"></div>
+        </div>
+
+        <!-- Top Tier: Selected Modules (2 Equal-Height Hardware CAD Blueprint Plates) -->
+        <div class="plot-item mt-9 space-y-4" style="--plot-i: 1;">
+          <div class="flex items-center justify-between gap-3">
+            <span class="ui-section-title">精选模块</span>
+            <a
+              href="/projects"
+              class="ui-action-link"
+            >
+              <span>全部模块</span>
+              <span class="ui-action-arr" aria-hidden="true">→</span>
+            </a>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+            {
+              projects.map((proj) => {
+                const primaryUrl = proj.data.demoUrl || `/projects#${proj.id}`;
+                const ctaLabel = proj.data.demoUrl
+                  ? proj.data.demoUrl.startsWith('/daily')
+                    ? '开发手记'
+                    : '配套文章'
+                  : '查看模块';
+                return (
+                <article class="field-module-plate field-module-plate--flat flex flex-col justify-between group">
+                  <div>
+                    <div class="px-5 pt-4 pb-3 flex items-center justify-between gap-3">
+                      <div class="flex items-center gap-2 min-w-0 font-mono text-[11px]">
+                        <span class="font-semibold text-ink tabular-nums shrink-0">{proj.data.vol}</span>
+                        <span class="text-faint" aria-hidden="true">·</span>
+                        <span class="text-muted truncate uppercase tracking-[0.06em]">{proj.data.category}</span>
+                      </div>
+                      <span class="ui-status-pill shrink-0" data-status={getProjectStatusTone(proj.data.status)}>
+                        <span class="ui-status-dot" aria-hidden="true"></span>
+                        <span>{statusLabelMap[proj.data.status] ?? proj.data.status}</span>
+                      </span>
+                    </div>
+
+                    <a href={primaryUrl} data-hover-preview class="block px-5">
+                      {proj.data.cover && (
+                        <div class="relative aspect-[16/10] w-full overflow-hidden rounded-[10px] border border-hairline/80 bg-subtle/60 p-1">
+                          <img
+                            src={proj.data.cover}
+                            alt={proj.data.coverAlt || proj.data.title}
+                            loading="lazy"
+                            decoding="async"
+                            class="w-full h-full object-cover object-top rounded-[6px] ring-1 ring-inset ring-black/[0.08] dark:ring-white/[0.08]"
+                            onerror="this.parentElement.classList.add('hidden'); this.parentElement.nextElementSibling?.classList.remove('hidden');"
+                          />
+                        </div>
+                      )}
+                      <div class={proj.data.cover ? 'hidden' : ''}>
+                        <CartridgeArtwork kind={proj.data.artwork} aspect="16/10" />
+                      </div>
+                    </a>
+                  </div>
+
+                  <div class="px-5 pt-4 pb-5 flex flex-col justify-between gap-4 flex-1">
+                    <div class="space-y-1">
+                      <h3 class="font-display text-[18px] font-semibold tracking-[-0.02em] text-ink leading-snug">
+                        <a
+                          href={primaryUrl}
+                          data-hover-preview
+                          class="hover:text-accent group-hover:text-accent transition-colors"
+                        >
+                          {proj.data.title}
+                        </a>
+                      </h3>
+                      <p class="text-[13px] text-ink-secondary leading-[1.6] line-clamp-2 [text-wrap:pretty]">
+                        {proj.data.tagline}
+                      </p>
+                    </div>
+
+                    <div class="pt-3 border-t border-hairline/65 flex items-center justify-between gap-3">
+                      <span class="font-mono text-[10.5px] tracking-[0.04em] text-faint truncate">
+                        {proj.data.stack.slice(0, 3).join(' · ')}
+                      </span>
+                      <a
+                        href={primaryUrl}
+                        data-hover-preview
+                        class="ui-action-link shrink-0"
+                      >
+                        <span>{ctaLabel}</span>
+                        <span class="ui-action-arr" aria-hidden="true">→</span>
+                      </a>
+                    </div>
+                  </div>
+                </article>
+                );
+              })
+            }
+          </div>
+        </div>
+
+        <!-- Bottom Tier: Frameless 2-Column Swiss Hairline Ledgers Directly on Canvas -->
+        <div
+          class={`mt-12 grid grid-cols-1 gap-10 lg:gap-14 items-start ${
+            SITE.modules.lab && featuredLabSpecimens.length > 0 ? 'lg:grid-cols-2' : ''
+          }`}
+        >
+          {
+            SITE.modules.lab && featuredLabSpecimens.length > 0 && (
+              <div class="plot-item min-w-0" style="--plot-i: 2;">
+                <div class="flex items-center justify-between gap-3 pb-3">
+                  <span class="ui-section-title">交互实验</span>
+                  <a
+                    href="/lab"
+                    class="ui-action-link"
+                  >
+                    <span>全部 {allLabSpecimens.length} 个实验</span>
+                    <span class="ui-action-arr" aria-hidden="true">→</span>
+                  </a>
+                </div>
+                <div class="h-px bg-hairline/80 w-full"></div>
+
+                <div data-hover-pill-list class="relative">
+                  <div class="divide-y divide-hairline/75">
+                    {featuredLabSpecimens.map((item) => {
+                      const kindMeta = getLabKindMeta(item.data.kind);
+                      return (
+                        <a
+                          href={`/lab/${item.id}`}
+                          data-hover-pill-item
+                          data-hover-preview
+                          class="py-4 px-2.5 -mx-2.5 rounded-[8px] transition-colors group grid grid-cols-[66px_minmax(0,1fr)_auto] gap-x-3.5 items-start"
+                        >
+                          <span class="font-mono text-[11px] font-medium text-faint group-hover:text-ink transition-colors tabular-nums pt-0.5 whitespace-nowrap">
+                            {item.data.specimenId}
+                          </span>
+                          <div class="min-w-0">
+                            <div class="font-mono text-[10px] tracking-[0.08em] uppercase text-muted mb-0.5">
+                              {kindMeta.label}
+                            </div>
+                            <h3 class="text-[14.5px] font-semibold tracking-[-0.015em] text-ink group-hover:text-accent transition-colors leading-snug truncate">
+                              {item.data.title}
+                            </h3>
+                            <p class="text-[12.5px] text-ink-secondary mt-1 line-clamp-1 leading-relaxed">
+                              {item.data.summary}
+                            </p>
+                          </div>
+                          <span
+                            class="font-mono text-xs text-faint group-hover:text-ink group-hover:translate-x-0.5 transition-all self-center shrink-0"
+                            aria-hidden="true"
+                          >
+                            →
+                          </span>
+                        </a>
+                      );
+                    })}
+                  </div>
+                </div>
+                <div class="h-px bg-hairline/80 w-full"></div>
+              </div>
+            )
+          }
+
+          <div class="plot-item min-w-0" style="--plot-i: 3;">
+            <div class="flex items-center justify-between gap-3 pb-3">
+              <span class="ui-section-title">近期随笔</span>
+              <a
+                href="/daily"
+                class="ui-action-link"
+              >
+                <span>全部随笔</span>
+                <span class="ui-action-arr" aria-hidden="true">→</span>
+              </a>
+            </div>
+            <div class="h-px bg-hairline/80 w-full"></div>
+
+            <div data-hover-pill-list class="relative">
+              <div class="divide-y divide-hairline/75">
+                {
+                  dailyLogs.slice(0, 4).map((d) => (
+                    <a
+                      href={`/daily#${toLogAnchor(d.data.logId)}`}
+                      data-hover-pill-item
+                      data-hover-preview
+                      class="py-4 px-2.5 -mx-2.5 rounded-[8px] flex items-baseline justify-between gap-3 transition-colors group"
+                    >
+                      <div class="flex items-baseline gap-3 min-w-0">
+                        <span class="font-mono text-[11px] font-medium text-faint group-hover:text-ink transition-colors tabular-nums shrink-0 whitespace-nowrap">
+                          {d.data.logId}
+                        </span>
+                        <span class="text-[14.5px] font-medium text-ink group-hover:text-accent transition-colors truncate">
+                          {d.data.title}
+                        </span>
+                      </div>
+                      <span class="font-mono text-[11px] text-muted tabular-nums inline-flex items-center gap-2 shrink-0">
+                        <span>{formatDate(d.data.date)}</span>
+                        <span
+                          class="text-faint group-hover:text-ink group-hover:translate-x-0.5 transition-all"
+                          aria-hidden="true"
+                        >
+                          →
+                        </span>
+                      </span>
+                    </a>
+                  ))
+                }
+              </div>
+            </div>
+            <div class="h-px bg-hairline/80 w-full"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 4: 05 / EXPOSURE RHYTHM (TP-7 / 907X Recessed Optical Telemetry Instrument) -->
+    {
+      SITE.modules.exposure && (
+        <section
+          data-scroll-section="05 / EXPOSURE"
+          class="flow-section w-full py-20 sm:py-28"
+        >
+          <div class="max-w-[960px] w-full mx-auto px-4 sm:px-8 space-y-8 relative z-10">
+            <div>
+              <div class="flex flex-wrap items-end justify-between gap-4 pb-6">
+                <div class="plot-mask">
+                  <div class="plot-mask-inner space-y-2" style="--plot-i: 0;">
+                    <div class="ui-kicker">
+                      <span>05 · EXPOSURE</span>
+                    </div>
+                    <h2 class="font-display text-[22px] sm:text-[26px] font-semibold tracking-[-0.025em] leading-[1.2] text-ink">
+                      年度创作节律
+                    </h2>
+                  </div>
+                </div>
+              </div>
+              <div class="plot-rule h-px bg-hairline/80 w-full" style="--plot-i: 0;"></div>
+            </div>
+
+            <!-- Machined Anodized Telemetry Chassis -->
+            <div class="plot-item exposure-chassis" style="--plot-i: 1;">
+
+              <!-- Top Engraved Bezel -->
+              <div class="px-5 sm:px-7 py-3.5 flex flex-wrap items-center justify-between gap-2 font-mono text-[10.5px] tracking-[0.12em] text-muted">
+                <span class="inline-flex items-center gap-2 text-ink-secondary">
+                  <svg
+                    width="13"
+                    height="13"
+                    viewBox="0 0 16 16"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.35"
+                    class="opacity-80 shrink-0"
+                    aria-hidden="true"
+                  >
+                    <circle cx="8" cy="8" r="6" />
+                    <circle cx="8" cy="8" r="2.2" />
+                    <path d="M8 2v2M8 12v2M2 8h2M12 8h2" />
+                  </svg>
+                  <span>52-WEEK CONTACT SHEET</span>
+                </span>
+                <span class="tabular-nums">{days[0].date} — {days.at(-1)?.date}</span>
+              </div>
+
+              <dl class="exposure-metrics">
+                {metrics.map(([label, value], index) => (
+                  <div>
+                    <dt>
+                      {label}
+                      {label === 'STREAK' && <span class="sr-only">最长连续活跃天数</span>}
+                    </dt>
+                    <dd class="plot-mask mt-2">
+                      <span
+                        data-odometer-metric={value}
+                        class="plot-mask-inner font-sans text-[22px] sm:text-[28px] font-light tracking-[-0.03em] leading-none text-ink tabular-nums"
+                        style={`--plot-i: ${index + 1};`}
+                      >
+                        {value}
+                      </span>
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+
+              <div class="p-3 sm:p-6">
+                <div class="exposure-viewport">
+                  <div class="exposure-toolbar">
+                    <div class="exposure-filter" role="group" aria-label="活动视图">
+                      <button type="button" data-exposure-view="all" aria-pressed="true">全部活动</button>
+                      <button type="button" data-exposure-view="published" aria-pressed="false">站点发布</button>
+                    </div>
+                    <span data-exposure-readout>52 WEEKS · UTC+8</span>
+                  </div>
+
+                  <div class="exposure-scroll no-scrollbar" data-scroll-lock>
+                    <div class="exposure-sheet">
+                      <div class="exposure-months" aria-hidden="true">
+                        {months.map((month, index) => {
+                          if (index === 0 && months[1] && months[1].week < 2) return null;
+                          return (
+                            <span
+                              data-month={month.key}
+                              style={`grid-column: ${month.week + 1};`}
+                            >
+                              {month.label}
+                            </span>
+                          );
+                        })}
+                      </div>
+                      <div class="exposure-weekdays" aria-hidden="true">
+                        {[1, 3, 5].map((weekday) => (
+                          <span style={`grid-row: ${weekday + 1};`}>{WEEKDAYS[weekday]}</span>
+                        ))}
+                      </div>
+                      <div
+                        data-exposure-grid
+                        role="group"
+                        aria-label="每日活动。方向键选择日期，回车键固定读数或打开发布，Esc 取消。"
+                      >
+                        {days.map(({ date, count, ghCount, level, weekday, records }, index) => {
+                          const published = records.length > 0;
+                          const Cell = published ? 'a' : 'button';
+                          const summary =
+                            ghCount > 0 && !published
+                              ? `${ghCount} 次 GitHub 提交`
+                              : ghCount > 0 && published
+                                ? `${count} 次活动（含 ${ghCount} 次 GitHub 提交）`
+                                : `${count} 次活动`;
+                          const label = [date, WEEKDAYS[weekday], summary, ...records.map((r) => r.title)];
+                          return (
+                            <Cell
+                              class="exposure-cell"
+                              type={published ? undefined : 'button'}
+                              href={records[0]?.url}
+                              aria-label={label.join(' · ')}
+                              tabindex={index === days.length - 1 ? 0 : -1}
+                              data-date={date}
+                              data-count={count}
+                              data-level={level}
+                              data-published={published ? JSON.stringify(records) : undefined}
+                            />
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="exposure-tooltip no-scrollbar" data-exposure-tooltip hidden>
+                    <strong></strong>
+                    <div data-exposure-links></div>
+                  </div>
+                  <div class="exposure-legend">
+                    <span class="inline-flex items-center gap-2">
+                      <i class="exposure-marker" aria-hidden="true"></i>
+                      {calendar.source === 'github+site'
+                        ? '框格为站点发布 · 含 GitHub 贡献'
+                        : '框格为站点发布'}
+                    </span>
+                    <span class="inline-flex items-center gap-1.5">
+                      LESS
+                      {[0, 1, 2, 3, 4].map((level) => (
+                        <span class="exposure-cell size-2.5" data-level={level} aria-hidden="true"></span>
+                      ))}
+                      MORE
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Monochrome + Single-Orange Proportional Spectrum Strip -->
+              <div class="px-5 sm:px-7 pb-5 space-y-3">
+                <div class="exposure-spectrum" aria-label="代码语言占比分布">
+                  {TELEMETRY.activity.languages.map((lang, idx) => (
+                    <div
+                      class="exposure-spectrum-seg"
+                      data-idx={idx}
+                      style={`width: ${lang.pct}%;`}
+                      title={`${lang.name} ${lang.pct}%`}
+                    />
+                  ))}
+                </div>
+
+                <div class="flex flex-wrap items-center justify-between gap-x-5 gap-y-1.5 font-mono text-[11px]">
+                  <div class="flex flex-wrap items-center gap-x-5 gap-y-1.5">
+                    {TELEMETRY.activity.languages.map((lang, idx) => (
+                      <span class="inline-flex items-center gap-2">
+                        <span class="exposure-swatch" data-idx={idx} aria-hidden="true"></span>
+                        <span class="text-ink-secondary">{lang.name}</span>
+                        <span class="text-faint tabular-nums">{lang.pct}%</span>
+                      </span>
+                    ))}
+                  </div>
+                  <span class="text-[10px] tracking-[0.1em] text-faint">
+                    PEAK · {stats.peak.label} {stats.peak.key.slice(0, 4)} · {stats.peak.events} EVENTS
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      )
+    }
+  </div>
+</BaseLayout>
+
+<script>
+  import { initExposure } from '@/lib/exposure';
+  import { armEssaySharedTransition, prefersReducedMotion, rollOdometer } from '@/lib/motion';
+  import { playSound } from '@/lib/sound';
+
+  let flowCleanup: (() => void) | null = null;
+  let lastStageEl: HTMLElement | null = null;
+
+  function initFlowStage() {
+    const stage = document.getElementById('flow-stage');
+    if (!stage || stage === lastStageEl) return;
+    flowCleanup?.();
+    lastStageEl = stage;
+    const ac = new AbortController();
+    const { signal } = ac;
+
+    const sections = [...stage.querySelectorAll<HTMLElement>('.flow-section')];
+    const exposureMetrics = [...stage.querySelectorAll<HTMLElement>('[data-odometer-metric]')];
+
+    if (sections.length === 0) return;
+
+    const exposure = stage.querySelector<HTMLElement>('.exposure-viewport');
+    if (exposure) initExposure(exposure, signal);
+
+    let exposureRolled = false;
+    let scrollRaf = 0;
+
+    // Arm shared-element transition before Astro ViewTransition snapshot
+    stage.addEventListener(
+      'click',
+      (e) => {
+        const link = (e.target as HTMLElement | null)?.closest<HTMLAnchorElement>('a[data-vt-essay]');
+        if (!link) return;
+        const slug = link.dataset.vtEssay || '';
+        if (slug) armEssaySharedTransition(link, slug);
+      },
+      { capture: true, signal }
+    );
+
+    // Inline 03 / WRITING category filter (no reload, tactile feedback)
+    const hwFilterRoot = document.getElementById('home-writing-filters');
+    if (hwFilterRoot) {
+      const hwButtons = [...hwFilterRoot.querySelectorAll<HTMLButtonElement>('[data-hw-cat]')];
+      const hwRows = [...stage.querySelectorAll<HTMLElement>('[data-hw-row]')];
+      const hwCountEl = document.getElementById('hw-visible-count');
+      const hwListWrap = document.getElementById('home-writing-list-wrap');
+
+      hwButtons.forEach((btn) => {
+        btn.addEventListener(
+          'click',
+          () => {
+            const cat = btn.dataset.hwCat || 'ALL';
+            let visible = 0;
+            hwRows.forEach((row) => {
+              const ok = cat === 'ALL' || row.dataset.category === cat;
+              row.classList.toggle('hidden', !ok);
+              if (ok) visible++;
+            });
+            hwButtons.forEach((b) => {
+              b.setAttribute('aria-pressed', String(b === btn));
+            });
+            if (hwCountEl) hwCountEl.textContent = String(visible);
+            hwListWrap?.dispatchEvent(new CustomEvent('caliper:hide'));
+            playSound('click');
+          },
+          { signal }
+        );
+      });
+    }
+
+    const rollExposureMetrics = () => {
+      if (exposureRolled) return;
+      exposureRolled = true;
+      exposureMetrics.forEach((el, idx) => {
+        const targetVal = el.dataset.odometerMetric || el.textContent?.trim() || '';
+        rollOdometer(el, targetVal, {
+          force: true,
+          direction: 1,
+          staggerMs: 22,
+          durationMs: 280 + idx * 35,
+        });
+      });
+    };
+
+    const revealSection = (sec: HTMLElement) => {
+      if (!sec.classList.contains('is-revealed')) {
+        sec.classList.add('is-revealed');
+      }
+      if (sec.dataset.scrollSection === '05 / EXPOSURE') {
+        rollExposureMetrics();
+      }
+    };
+
+    // Progressive Drafting-Plotter Reveal + Slide 5 Odometer Calibration
+    let revealObserver: IntersectionObserver | null = null;
+    if ('IntersectionObserver' in window && !prefersReducedMotion()) {
+      revealObserver = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            if (entry.isIntersecting) {
+              const sec = entry.target as HTMLElement;
+              revealSection(sec);
+              revealObserver?.unobserve(sec);
+            }
+          });
+        },
+        { threshold: 0.01, rootMargin: '0px 0px 80px 0px' }
+      );
+      sections.forEach((sec) => revealObserver?.observe(sec));
+    } else {
+      sections.forEach((sec) => revealSection(sec));
+    }
+
+    // Continuous Active Chapter Sync + Reveal Safety Sweep
+    let settleSweepTimer: number | null = null;
+    const updateScrollChapter = () => {
+      scrollRaf = 0;
+      const vh = window.innerHeight || 1;
+      const scrollY = window.scrollY;
+      const docHeight = document.documentElement.scrollHeight;
+      const nearBottom = scrollY + vh >= docHeight - 40;
+
+      for (let i = 0; i < sections.length; i++) {
+        const rect = sections[i].getBoundingClientRect();
+        if (rect.top < vh * 1.08 || rect.bottom < vh || nearBottom) {
+          revealSection(sections[i]);
+          revealObserver?.unobserve(sections[i]);
+        }
+      }
+    };
+
+    const scheduleScrollUpdate = () => {
+      if (!scrollRaf) {
+        scrollRaf = window.requestAnimationFrame(updateScrollChapter);
+      }
+      if (settleSweepTimer !== null) window.clearTimeout(settleSweepTimer);
+      settleSweepTimer = window.setTimeout(() => {
+        settleSweepTimer = null;
+        if (!signal.aborted) updateScrollChapter();
+      }, 120);
+    };
+
+    const scrollToSection = (targetIdx: number, withSound = true) => {
+      const clamped = Math.max(0, Math.min(sections.length - 1, targetIdx));
+      const sec = sections[clamped];
+      if (!sec) return;
+      const top = clamped === 0 ? 0 : Math.max(0, sec.getBoundingClientRect().top + window.scrollY - 76);
+      if (withSound) playSound('tick');
+      window.scrollTo({
+        top,
+        behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+      });
+    };
+
+    window.addEventListener(
+      'field07:go-slide',
+      (e) => {
+        const detail = (e as CustomEvent<{ index: number }>).detail;
+        if (typeof detail?.index === 'number') scrollToSection(detail.index, true);
+      },
+      { signal }
+    );
+
+    // Boot Deck Lift Continuity: Section 0 replays clean drafting-plotter entrance under rising curtain
+    window.addEventListener(
+      'field07:boot-entered',
+      () => {
+        window.scrollTo(0, 0);
+        if (!prefersReducedMotion()) {
+          const first = sections[0];
+          if (first) {
+            first.classList.remove('is-revealed');
+            void first.offsetWidth;
+            requestAnimationFrame(() => {
+              if (!signal.aborted) first.classList.add('is-revealed');
+            });
+          }
+        }
+        scheduleScrollUpdate();
+      },
+      { signal }
+    );
+
+    window.addEventListener('scroll', scheduleScrollUpdate, { passive: true, signal });
+    window.addEventListener('resize', scheduleScrollUpdate, { passive: true, signal });
+
+    updateScrollChapter();
+
+    flowCleanup = () => {
+      ac.abort();
+      lastStageEl = null;
+      if (settleSweepTimer !== null) {
+        window.clearTimeout(settleSweepTimer);
+        settleSweepTimer = null;
+      }
+      if (scrollRaf) {
+        window.cancelAnimationFrame(scrollRaf);
+        scrollRaf = 0;
+      }
+      revealObserver?.disconnect();
+    };
+  }
+
+  document.addEventListener('astro:page-load', initFlowStage);
+  document.addEventListener('astro:before-swap', () => {
+    flowCleanup?.();
+    flowCleanup = null;
+  });
+  if (document.readyState !== 'loading') {
+    initFlowStage();
+  }
+</script>

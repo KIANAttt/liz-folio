@@ -1,0 +1,129 @@
+---
+---
+
+<div class="my-8 ui-card rounded-[12px] border border-hairline bg-surface/85 overflow-hidden" data-lab="ring-buffer">
+  <div class="px-4 py-2.5 border-b border-hairline bg-subtle/70 flex flex-wrap items-center justify-between gap-2 font-mono text-xs">
+    <div class="flex items-center gap-2">
+      <span class="w-2 h-2 rounded-full bg-sound" aria-hidden="true"></span>
+      <span class="font-bold text-ink">LAB A02 // 8 槽零拷贝环形缓冲区</span>
+    </div>
+    <span class="text-[11px] text-muted" data-rb-pointers>HEAD(W): 0 · TAIL(R): 0 · MASK: 7</span>
+  </div>
+
+  <div class="p-4 sm:p-5 space-y-4">
+    <!-- 8 Memory Slots -->
+    <div class="grid grid-cols-4 sm:grid-cols-8 gap-2 font-mono text-xs" data-rb-slots></div>
+
+    <!-- Controls -->
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div class="flex flex-wrap items-center gap-2">
+        <button type="button" data-rb-action="enqueue" class="ui-btn ui-btn--sm ui-btn--primary ui-btn--mono font-semibold">
+          ENQUEUE +
+        </button>
+        <button type="button" data-rb-action="dequeue" class="ui-btn ui-btn--sm ui-btn--mono font-semibold">
+          DEQUEUE -
+        </button>
+        <button type="button" data-rb-action="reset" class="ui-btn ui-btn--sm ui-btn--ghost ui-btn--mono">
+          RESET
+        </button>
+      </div>
+      <span data-rb-status class="font-mono text-xs text-muted">位掩码回绕: (idx + 1) & 7</span>
+    </div>
+  </div>
+</div>
+
+<script>
+  import { playSound } from '@/lib/sound';
+
+  function initRingBufferLab() {
+    document.querySelectorAll<HTMLElement>('[data-lab="ring-buffer"]').forEach((root) => {
+      if (root.dataset.bound === '1') return;
+      root.dataset.bound = '1';
+
+      const CAP = 8;
+      const MASK = CAP - 1;
+      const slots: (string | null)[] = Array(CAP).fill(null);
+      let head = 0; // next write (monotonic counter)
+      let tail = 0; // next read (monotonic counter)
+      let seq = 1;
+
+      const slotsEl = root.querySelector<HTMLElement>('[data-rb-slots]');
+      const ptrEl = root.querySelector<HTMLElement>('[data-rb-pointers]');
+      const statusEl = root.querySelector<HTMLElement>('[data-rb-status]');
+
+      function render(msg?: string) {
+        if (!slotsEl) return;
+        const writeIdx = head & MASK;
+        const readIdx = tail & MASK;
+        const count = head - tail;
+
+        slotsEl.innerHTML = slots
+          .map((val, idx) => {
+            const isHead = idx === writeIdx;
+            const isTail = idx === readIdx;
+            const filled = val !== null;
+            return `
+              <div class="p-2 rounded-[8px] border ${
+                filled ? 'border-accent bg-accent-soft' : 'border-hairline bg-canvas'
+              } flex flex-col justify-between min-h-[68px]">
+                <div class="flex items-center justify-between text-[10px] text-muted">
+                  <span>[${idx}]</span>
+                  <span class="font-bold text-ink">${isHead && isTail ? 'H/T' : isHead ? 'H' : isTail ? 'T' : ''}</span>
+                </div>
+                <div class="text-center font-bold text-ink py-1">${val ?? '—'}</div>
+              </div>
+            `;
+          })
+          .join('');
+
+        if (ptrEl) {
+          ptrEl.textContent = `HEAD(W): ${head}→[${writeIdx}] · TAIL(R): ${tail}→[${readIdx}] · USED: ${count}/${CAP}`;
+        }
+        if (statusEl && msg) {
+          statusEl.textContent = msg;
+        }
+      }
+
+      root.querySelectorAll<HTMLButtonElement>('[data-rb-action]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const act = btn.dataset.rbAction;
+          if (act === 'enqueue') {
+            if (head - tail >= CAP) {
+              playSound('click');
+              render('缓冲区已满 (head - tail === 8)，等待消费者读取！');
+              return;
+            }
+            const idx = head & MASK;
+            slots[idx] = `F${String(seq++).padStart(2, '0')}`;
+            head += 1;
+            playSound('latch');
+            render(`零拷贝写入槽位 [${idx}]，写指针推进至 ${head}`);
+          } else if (act === 'dequeue') {
+            if (head === tail) {
+              playSound('click');
+              render('缓冲区为空 (head === tail)，无可读取帧');
+              return;
+            }
+            const idx = tail & MASK;
+            const val = slots[idx];
+            slots[idx] = null;
+            tail += 1;
+            playSound('zip');
+            render(`读取并释放槽位 [${idx}] (${val})，读指针推进至 ${tail}`);
+          } else if (act === 'reset') {
+            slots.fill(null);
+            head = 0;
+            tail = 0;
+            seq = 1;
+            playSound('toggle');
+            render('已复位读写指针，无内存重新分配');
+          }
+        });
+      });
+
+      render();
+    });
+  }
+
+  document.addEventListener('astro:page-load', initRingBufferLab);
+</script>

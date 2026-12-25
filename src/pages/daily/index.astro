@@ -1,0 +1,427 @@
+---
+import { getCollection, render } from 'astro:content';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { SITE } from '@/config/site';
+
+const logs = (await getCollection('daily', ({ data }) => !data.draft)).sort(
+  (a, b) => b.data.date.valueOf() - a.data.date.valueOf()
+);
+
+const renderedLogs = await Promise.all(
+  logs.map(async (entry) => ({
+    entry,
+    ...(await render(entry)),
+  }))
+);
+
+const tagCounts = new Map<string, number>();
+for (const l of logs) {
+  for (const t of l.data.tags) {
+    tagCounts.set(t, (tagCounts.get(t) ?? 0) + 1);
+  }
+}
+const sortedTags = [...tagCounts.entries()]
+  .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+  .map(([tag]) => tag);
+const PRIMARY_TAG_LIMIT = 5;
+const primaryTags = sortedTags.slice(0, PRIMARY_TAG_LIMIT);
+const moreTags = sortedTags.slice(PRIMARY_TAG_LIMIT);
+const formatDate = (d: Date) => d.toISOString().slice(0, 10);
+const toLogAnchor = (id: string) =>
+  id
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+---
+
+<BaseLayout
+  title={`DAILY // ${SITE.brand}`}
+  description="随笔时间轴与日常碎片记录：未成体系前的第一手思考与工程折腾日志。"
+>
+  <div class="max-w-[960px] mx-auto px-4 sm:px-8 pb-20">
+    <!-- Calm Studio Logbook Header + Horizontal Tag Filter -->
+    <section class="ui-page-header" data-reveal="subtle">
+      <div class="ui-kicker mb-3">
+        <span class="ui-kicker-dot" aria-hidden="true"></span>
+        <span>FIELD LOG · {logs.length} ENTRIES</span>
+      </div>
+      <h1 class="ui-page-title">随笔与日常记录</h1>
+      <p class="ui-page-lead mt-3">
+        不追求长文结构，按时间倒序记录日常折腾、设计直觉与随时冒出的零散念头。
+      </p>
+
+      <div class="mt-7 space-y-3" id="daily-tag-filters" data-more-tags={moreTags.join('|')}>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="按标签筛选随笔">
+            <button
+              type="button"
+              data-daily-tag="ALL"
+              aria-pressed="true"
+              class="ui-chip"
+            >
+              <span>ALL</span>
+              <span class="opacity-65 tabular-nums">{logs.length}</span>
+            </button>
+            {
+              primaryTags.map((tag) => (
+                <button
+                  type="button"
+                  data-daily-tag={tag}
+                  aria-pressed="false"
+                  class="ui-chip"
+                >
+                  <span>#{tag}</span>
+                  <span class="opacity-65 tabular-nums">{tagCounts.get(tag) ?? 0}</span>
+                </button>
+              ))
+            }
+            {
+              moreTags.length > 0 && (
+                <button
+                  type="button"
+                  id="daily-tags-toggle"
+                  class="ui-btn ui-btn--sm ui-btn--mono !min-h-[28px] !px-2.5 text-[11px]"
+                  aria-expanded="false"
+                  aria-controls="daily-tags-panel"
+                >
+                  <span>更多标签</span>
+                  <span class="opacity-65 tabular-nums">+{moreTags.length}</span>
+                  <span
+                    id="daily-tag-dot"
+                    class="hidden w-1.5 h-1.5 rounded-full bg-accent"
+                    aria-hidden="true"
+                  ></span>
+                  <svg
+                    id="daily-tags-chevron"
+                    width="11"
+                    height="11"
+                    viewBox="0 0 12 12"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.5"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    class="transition-transform duration-150 motion-reduce:transition-none opacity-70"
+                    aria-hidden="true"
+                  >
+                    <path d="M3 4.5L6 7.5L9 4.5" />
+                  </svg>
+                </button>
+              )
+            }
+          </div>
+
+          <div class="flex items-center gap-2 font-mono text-[11px] text-muted shrink-0">
+            <span>
+              <span id="daily-visible-count" class="text-ink font-medium tabular-nums">{logs.length}</span> / {logs.length}
+            </span>
+            <button
+              type="button"
+              id="daily-reset"
+              class="hidden ui-btn ui-btn--sm ui-btn--ghost ui-btn--mono !min-h-[24px] !px-2 text-[10.5px]"
+            >
+              RESET ✕
+            </button>
+          </div>
+        </div>
+
+        {
+          moreTags.length > 0 && (
+            <div
+              id="daily-tags-panel"
+              class="hidden pt-3 border-t border-hairline/60 flex flex-wrap items-center gap-1.5"
+              role="group"
+              aria-label="更多随笔标签"
+            >
+              {
+                moreTags.map((tag) => (
+                  <button
+                    type="button"
+                    data-daily-tag={tag}
+                    aria-pressed="false"
+                    class="ui-chip"
+                  >
+                    <span>#{tag}</span>
+                    <span class="opacity-65 tabular-nums">{tagCounts.get(tag) ?? 0}</span>
+                  </button>
+                ))
+              }
+            </div>
+          )
+        }
+      </div>
+    </section>
+
+    <!-- Studio Logbook Timeline -->
+    <section class="bg-transparent divide-y divide-hairline/80 reveal-stagger">
+      {
+        renderedLogs.map(({ entry, Content }) => {
+          const logAnchor = toLogAnchor(entry.data.logId);
+          return (
+          <article
+            id={logAnchor}
+            data-daily-card
+            data-reveal="subtle"
+            data-tags={entry.data.tags.join('|')}
+            class="anchor-target group py-9 sm:py-11"
+          >
+            <div class="md:grid md:grid-cols-[152px_minmax(0,1fr)] md:gap-10 items-start">
+              <!-- Desktop Left Date / ID Rail -->
+              <aside class="hidden md:flex flex-col gap-1 font-mono pt-1 sticky top-24">
+                <time class="text-[13px] font-medium text-ink tabular-nums tracking-[-0.01em]">
+                  {formatDate(entry.data.date)}
+                </time>
+                <div class="text-[11px] text-muted tabular-nums tracking-[0.04em]">
+                  {entry.data.logId}
+                </div>
+                <div class="text-[10px] tracking-[0.1em] uppercase text-faint mt-0.5">
+                  {entry.data.mood}
+                </div>
+                <button
+                  type="button"
+                  data-copy-anchor={logAnchor}
+                  class="mt-2 self-start ui-btn ui-btn--sm ui-btn--ghost ui-btn--mono -ml-2 !min-h-[24px] !px-2 !text-[10.5px] opacity-55 group-hover:opacity-100 focus-visible:opacity-100 data-[copied=true]:opacity-100 transition-opacity"
+                  title="复制该条随笔锚点链接"
+                >
+                  # LINK
+                </button>
+              </aside>
+
+              <!-- Right Content Column -->
+              <div class="max-w-[66ch] space-y-3.5 min-w-0">
+                <div class="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-muted">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span class="md:hidden inline-flex items-center gap-2">
+                      <time class="font-medium text-ink tabular-nums">{formatDate(entry.data.date)}</time>
+                      <span class="text-faint" aria-hidden="true">·</span>
+                      <span class="tabular-nums text-muted">{entry.data.logId}</span>
+                      <span class="text-faint" aria-hidden="true">·</span>
+                    </span>
+                    <span class="text-faint tracking-[0.04em]">{entry.data.coords}</span>
+                  </div>
+
+                  <div class="flex items-center gap-1.5 md:hidden">
+                    <span class="text-[10px] tracking-[0.1em] uppercase text-faint">
+                      {entry.data.mood}
+                    </span>
+                    <button
+                      type="button"
+                      data-copy-anchor={logAnchor}
+                      class="ui-btn ui-btn--sm ui-btn--ghost ui-btn--mono !min-h-[24px] !px-2 !text-[10.5px]"
+                      title="复制该条随笔锚点链接"
+                    >
+                      LINK
+                    </button>
+                  </div>
+                </div>
+
+                <h2 class="font-display text-[19px] sm:text-[21px] font-semibold tracking-[-0.018em] leading-[1.34] text-ink">
+                  {entry.data.title}
+                </h2>
+
+                <div class="prose-archive text-[15.5px]">
+                  {entry.data.image && (
+                    <figure class="prose-figure my-5">
+                      <img
+                        src={entry.data.image}
+                        alt={entry.data.imageAlt || entry.data.title}
+                        loading="lazy"
+                        decoding="async"
+                        onerror="this.classList.add('hidden'); this.nextElementSibling?.classList.remove('hidden');"
+                      />
+                      <div class="hidden min-h-[120px] flex items-center justify-center border border-hairline rounded-[10px] font-mono text-xs text-muted bg-subtle">
+                        FRAME SIGNAL LOST // {entry.data.imageAlt || entry.data.title}
+                      </div>
+                      {entry.data.imageAlt && (
+                        <figcaption class="prose-figcaption">{entry.data.imageAlt}</figcaption>
+                      )}
+                    </figure>
+                  )}
+                  <Content />
+                </div>
+
+                <div class="flex flex-wrap items-center gap-1.5 pt-2">
+                  {entry.data.tags.map((tag) => (
+                    <button
+                      type="button"
+                      data-inline-daily-tag={tag}
+                      aria-pressed="false"
+                      class="ui-chip !min-h-[24px] !px-2.5 !text-[10.5px]"
+                    >
+                      #{tag}
+                    </button>
+                  ))}
+                  {entry.data.sourceUrl && (
+                    <a
+                      href={entry.data.sourceUrl}
+                      target={/^https?:\/\//i.test(entry.data.sourceUrl) ? '_blank' : undefined}
+                      rel={/^https?:\/\//i.test(entry.data.sourceUrl) ? 'noopener noreferrer' : undefined}
+                      class="ui-btn ui-btn--sm ui-btn--ghost ui-btn--mono !min-h-[24px] !px-2 !text-[10.5px]"
+                    >
+                      REF ↗
+                    </a>
+                  )}
+                </div>
+              </div>
+            </div>
+          </article>
+          );
+        })
+      }
+    </section>
+
+    <div id="daily-empty" class="hidden py-20 text-center space-y-4">
+      <p class="font-mono text-xs text-muted">当前标签下暂无随笔记录。</p>
+      <button type="button" data-daily-reset-empty class="ui-btn ui-btn--primary">
+        显示全部随笔
+      </button>
+    </div>
+  </div>
+</BaseLayout>
+
+<script>
+  import { copyTextToClipboard, enhanceProseContainers } from '@/lib/prose';
+  import { playSound } from '@/lib/sound';
+
+  function initDailyPage() {
+    enhanceProseContainers(document);
+
+    const bar = document.getElementById('daily-tag-filters');
+    if (!bar || bar.dataset.bound === '1') return;
+    bar.dataset.bound = '1';
+
+    const params = new URLSearchParams(window.location.search);
+    let currentTag = params.get('tag') || 'ALL';
+    const moreTagSet = new Set(
+      (bar.dataset.moreTags || '').split('|').filter(Boolean)
+    );
+    const tagsToggle = document.getElementById('daily-tags-toggle') as HTMLButtonElement | null;
+    const tagsPanel = document.getElementById('daily-tags-panel');
+    const tagDot = document.getElementById('daily-tag-dot');
+    const tagsChevron = document.getElementById('daily-tags-chevron');
+    const countEl = document.getElementById('daily-visible-count');
+    const resetBtn = document.getElementById('daily-reset');
+    const emptyEl = document.getElementById('daily-empty');
+    const emptyResetBtn = document.querySelector<HTMLButtonElement>('[data-daily-reset-empty]');
+
+    let moreOpen = currentTag !== 'ALL' && moreTagSet.has(currentTag);
+
+    const renderTagsDrawer = () => {
+      if (!tagsPanel || !tagsToggle) return;
+      tagsPanel.classList.toggle('hidden', !moreOpen);
+      tagsToggle.setAttribute('aria-expanded', String(moreOpen));
+      tagsChevron?.classList.toggle('rotate-180', moreOpen);
+    };
+
+    const syncUrl = () => {
+      const next = new URLSearchParams();
+      if (currentTag !== 'ALL') next.set('tag', currentTag);
+      const q = next.toString();
+      window.history.replaceState(window.history.state, '', q ? `/daily?${q}` : '/daily');
+    };
+
+    const applyFilter = (forceReveal = false) => {
+      let visible = 0;
+      document.querySelectorAll<HTMLElement>('[data-daily-card]').forEach((card) => {
+        const tags = (card.dataset.tags || '').split('|');
+        const ok = currentTag === 'ALL' || tags.includes(currentTag);
+        card.classList.toggle('hidden', !ok);
+        if (ok) {
+          visible++;
+          if (forceReveal) {
+            card.dataset.revealed = 'true';
+          }
+        }
+      });
+
+      if (countEl) countEl.textContent = String(visible);
+      resetBtn?.classList.toggle('hidden', currentTag === 'ALL');
+      emptyEl?.classList.toggle('hidden', visible > 0);
+      tagDot?.classList.toggle('hidden', !(currentTag !== 'ALL' && moreTagSet.has(currentTag)));
+
+      bar.querySelectorAll<HTMLButtonElement>('[data-daily-tag]').forEach((b) => {
+        const active = b.dataset.dailyTag === currentTag;
+        b.setAttribute('aria-pressed', String(active));
+      });
+
+      document.querySelectorAll<HTMLButtonElement>('[data-inline-daily-tag]').forEach((b) => {
+        const active = currentTag !== 'ALL' && b.dataset.inlineDailyTag === currentTag;
+        b.setAttribute('aria-pressed', String(active));
+      });
+    };
+
+    const selectTag = (nextTag: string) => {
+      currentTag = nextTag;
+      if (currentTag !== 'ALL' && moreTagSet.has(currentTag) && !moreOpen) {
+        moreOpen = true;
+        renderTagsDrawer();
+      }
+      playSound('click');
+      syncUrl();
+      applyFilter(true);
+    };
+
+    tagsToggle?.addEventListener('click', () => {
+      moreOpen = !moreOpen;
+      playSound('tick');
+      renderTagsDrawer();
+    });
+
+    bar.querySelectorAll<HTMLButtonElement>('[data-daily-tag]').forEach((btn) => {
+      btn.addEventListener('click', () => selectTag(btn.dataset.dailyTag || 'ALL'));
+    });
+
+    document.querySelectorAll<HTMLButtonElement>('[data-inline-daily-tag]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const t = btn.dataset.inlineDailyTag || 'ALL';
+        selectTag(currentTag === t ? 'ALL' : t);
+      });
+    });
+
+    resetBtn?.addEventListener('click', () => selectTag('ALL'));
+    emptyResetBtn?.addEventListener('click', () => selectTag('ALL'));
+
+    const copyTimers = new Set<number>();
+    document.querySelectorAll<HTMLButtonElement>('[data-copy-anchor]').forEach((btn) => {
+      const anchorId = btn.dataset.copyAnchor;
+      if (!anchorId) return;
+      const defaultLabel = btn.textContent?.trim() || '# LINK';
+      let timer: number | null = null;
+      btn.addEventListener('click', async () => {
+        const url = `${window.location.origin}/daily#${anchorId}`;
+        try {
+          window.history.replaceState(window.history.state, '', `#${anchorId}`);
+        } catch {}
+        await copyTextToClipboard(url);
+        playSound('tick');
+        btn.textContent = 'COPIED ✓';
+        btn.dataset.copied = 'true';
+        if (timer) {
+          window.clearTimeout(timer);
+          copyTimers.delete(timer);
+        }
+        timer = window.setTimeout(() => {
+          btn.textContent = defaultLabel;
+          delete btn.dataset.copied;
+          if (timer) copyTimers.delete(timer);
+          timer = null;
+        }, 1500);
+        copyTimers.add(timer);
+      });
+    });
+
+    document.addEventListener(
+      'astro:before-swap',
+      () => {
+        copyTimers.forEach((t) => window.clearTimeout(t));
+        copyTimers.clear();
+      },
+      { once: true }
+    );
+
+    renderTagsDrawer();
+    applyFilter(false);
+  }
+
+  document.addEventListener('astro:page-load', initDailyPage);
+</script>

@@ -1,0 +1,204 @@
+/* ==========================================================================
+   LIZ.07 — SINGLE SOURCE OF TRUTH DESIGN TOKENS
+   --------------------------------------------------------------------------
+   Default: Cool Anodized Aluminum Light (TP-7 Silver) + 907X Matte Black Dark
+   ========================================================================== */
+
+:root,
+:root[data-skin="tp7-907x"] {
+  /* 1. Cool Anodized Silver-White Surfaces */
+  --bg-canvas: #eaeef3;
+  --bg-surface: #fafbfc;
+  --bg-elevated: #ffffff;
+  --bg-subtle: #e4e9ef;
+  --bg-active-row: #edf1f6;
+  --bg-code: #f1f4f8;
+
+  /* 2. Cold Graphite Ink Hierarchy */
+  --ink-primary: #111315;
+  --ink-secondary: #3f454f;
+  --ink-muted: #4d5662;
+  --ink-faint: #5a6370;
+  --ink-inverse: #fafbfc;
+
+  /* 3. Precision Hairlines & Ruler Marks */
+  --border-hairline: #cbd3de;
+  --border-strong: #9aa4b2;
+  --border-registration: #b4bdc9;
+
+  /* 4. Surgical Signal Accents (Restrained 95/5) */
+  --accent: #e05320;
+  --accent-ink: #ffffff;
+  --accent-hover: #c94616;
+  --accent-soft: rgba(224, 83, 32, 0.09);
+
+  /* 52-week contact sheet */
+  --exposure-surface: #ecf0f5;
+  --exposure-empty: #dce2e9;
+  --exposure-low: #b7c2cf;
+  --exposure-mid: #818f9f;
+  --exposure-high: #45505d;
+  --exposure-peak: #cd582a;
+  --exposure-ruler: #505d6b;
+  --exposure-popover: #ffffff;
+
+  --coord-yellow: #d9b438;
+  --coord-yellow-ink: #111315;
+
+  --signal-rec: #e05320;
+  --signal-sound: #287556;
+  --signal-sound-ink: #ffffff;
+  --signal-ok: #287556;
+  --signal-warn: #c47a25;
+
+  /* 5. TP-7 & 907X Hardware Controls + OLED */
+  --key-face: #f8f9fa;
+  --key-border: #1e2124;
+  --key-shadow: #1e2124;
+
+  --bg-oled: #0c1016;
+  --border-oled: #242d3a;
+  --ink-oled: #e8eef5;
+  --ink-oled-dim: #7f92a8;
+
+  /* 5b. CNC Anodized Aluminum Chassis & Realistic TP-7 Hardware */
+  --chassis-top: #f2f4f7;
+  --chassis-mid: #e4e8ee;
+  --chassis-bot: #d4dae2;
+  --chassis-edge-hi: rgba(255, 255, 255, 0.92);
+
+  /* 5d. Modern Flat Machined Anodized Controls (.ui-btn) */
+  --ui-btn-bg: rgba(250, 251, 252, 0.92);
+  --ui-btn-bg-hover: #ffffff;
+  --ui-btn-border: rgba(17, 19, 21, 0.12);
+  --ui-btn-border-hover: rgba(17, 19, 21, 0.24);
+
+  --ui-pri-hover-bg: #1b1e23;
+  --ui-pri-hover-arrow: #ff7440;
+
+  --ui-chip-border: rgba(17, 19, 21, 0.11);
+
+  --ui-card-bg: rgba(250, 251, 252, 0.86);
+  --ui-card-border: rgba(17, 19, 21, 0.09);
+  --ui-card-border-hover: rgba(17, 19, 21, 0.19);
+  --ui-card-shadow:
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.85),
+    0 1px 2px rgba(15, 20, 28, 0.03);
+  --ui-card-shadow-hover:
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.95),
+    0 12px 28px -16px rgba(15, 20, 28, 0.12),
+    0 2px 6px -2px rgba(15, 20, 28, 0.04);
+
+  /* 6. Typography, Reading Measure & Layout Geometry */
+  --font-display: 'Instrument Sans', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Noto Sans SC', sans-serif;
+  --font-sans: 'Instrument Sans', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Noto Sans SC', sans-serif;
+  --font-serif: 'Songti SC', 'Noto Serif SC', Georgia, serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-dot: 'Doto Variable', var(--font-mono);
+
+  --leading-prose: 1.88;
+
+  /* 7. Radii & Mechanical/Optical Motion */
+  --radius-xs: 4px;
+  --ease-mechanical: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-optical: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* ==========================================================================
+   DARK MODE: Hasselblad 907X Matte Black Anodized Body
+   ========================================================================== */
+:root.dark,
+:root.dark[data-skin="tp7-907x"] {
+  --bg-canvas: #0d0e10;
+  --bg-surface: #131518;
+  --bg-elevated: #1a1d21;
+  --bg-subtle: #202328;
+  --bg-active-row: #1c1f24;
+  --bg-code: #111316;
+
+  --ink-primary: #eceff2;
+  --ink-secondary: #b5bcc5;
+  --ink-muted: #959eaa;
+  --ink-faint: #868f9c;
+  --ink-inverse: #0d0e10;
+
+  --border-hairline: #23272e;
+  --border-strong: #3f4550;
+  --border-registration: #373d47;
+
+  --accent: #ed6432;
+  --accent-ink: #0d0e10;
+  --accent-hover: #f5784a;
+  --accent-soft: rgba(237, 100, 50, 0.14);
+
+  /* 52-week contact sheet */
+  --exposure-surface: #171a1f;
+  --exposure-empty: #272c33;
+  --exposure-low: #424b55;
+  --exposure-mid: #747f8b;
+  --exposure-high: #bac3ce;
+  --exposure-peak: #f47c4a;
+  --exposure-ruler: #adb6c0;
+  --exposure-popover: #24292f;
+
+  --coord-yellow: #e0bd42;
+  --coord-yellow-ink: #0d0e10;
+
+  --signal-rec: #ed6432;
+  --signal-sound: #3d9b72;
+  --signal-sound-ink: #0d0e10;
+  --signal-ok: #3d9b72;
+  --signal-warn: #de9e48;
+
+  --key-face: #1c1f23;
+  --key-border: #5f6670;
+  --key-shadow: #050506;
+
+  --bg-oled: #070a0e;
+  --border-oled: #283240;
+  --ink-oled: #e8eef5;
+  --ink-oled-dim: #7f92a8;
+
+  /* 5b. 907X Matte Black Anodized Aluminum Chassis */
+  --chassis-top: #26292f;
+  --chassis-mid: #1a1d22;
+  --chassis-bot: #111316;
+  --chassis-edge-hi: rgba(255, 255, 255, 0.14);
+
+  /* 5d. Modern Flat Machined 907X Black Controls */
+  --ui-btn-bg: rgba(26, 29, 34, 0.9);
+  --ui-btn-bg-hover: #23272e;
+  --ui-btn-border: rgba(255, 255, 255, 0.11);
+  --ui-btn-border-hover: rgba(255, 255, 255, 0.22);
+
+  --ui-pri-hover-bg: #f7f9fb;
+  --ui-pri-hover-arrow: #e05320;
+
+  --ui-chip-border: rgba(255, 255, 255, 0.1);
+
+  --ui-card-bg: rgba(20, 22, 26, 0.86);
+  --ui-card-border: rgba(255, 255, 255, 0.085);
+  --ui-card-border-hover: rgba(255, 255, 255, 0.18);
+  --ui-card-shadow:
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.05),
+    0 1px 2px rgba(0, 0, 0, 0.28);
+  --ui-card-shadow-hover:
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.08),
+    0 16px 34px -16px rgba(0, 0, 0, 0.68);
+}
+
+/* ==========================================================================
+   FOCUS / IMMERSIVE READING OVERRIDE
+   ========================================================================== */
+:root[data-reading-mode="focus"] {
+  --border-hairline: rgba(128, 134, 142, 0.18);
+}
+
+:root[data-reading-mode="focus"] .focus-dim {
+  opacity: 0.18;
+  transition: opacity 240ms ease;
+}
+
+:root[data-reading-mode="focus"] .focus-dim:hover {
+  opacity: 1;
+}

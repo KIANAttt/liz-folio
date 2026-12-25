@@ -1,0 +1,546 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { SITE } from '@/config/site';
+import { TELEMETRY } from '@/data/telemetry';
+import { PROFILE } from '@/data/profile';
+
+const archLayers = [
+  {
+    idx: 0,
+    code: '01',
+    name: 'OPTICAL VIEWPORT',
+    pinY: '24.5%',
+    title: '顶层光学玻璃 · 哈苏 6×6 取景器与阻尼滚轮',
+    desc: '对应首页 FilmAdvanceCarousel 与物理棘轮对焦环，负责第一印象的光学秩序与水平过片调度。',
+  },
+  {
+    idx: 1,
+    code: '02',
+    name: 'CNC INTERFACE',
+    pinY: '40.3%',
+    title: '喷砂银铝层 · 活体终端掌机与 tokens.css',
+    desc: '基于三层解耦 CSS 变量实现亮色银铝与 907X 哑光黑零闪烁瞬时切换，所有表面控件受同一套机械曲线驱动。',
+  },
+  {
+    idx: 2,
+    code: '03',
+    name: 'DETERMINISTIC LOGIC',
+    pinY: '56.2%',
+    title: '哑光黑 PCB 层 · Astro 5 × 滤波噪波声学引擎',
+    desc: '零客户端框架注入，仅通过轻量原生 TypeScript 与 Web Audio 实时合成金属轻顿与快门音，严守 deterministic 状态流。',
+  },
+  {
+    idx: 3,
+    code: '04',
+    name: 'STATIC SUBSTRATE',
+    pinY: '72.3%',
+    title: '实心铝底座 · MDX 纯净内容与长期可维护归档',
+    desc: '所有长文与随笔均为纯 MDX 静态资产，74ch 舒适行宽、全站 ⌘K 检索与 RSS 订阅输出天然稳固。',
+  },
+];
+---
+
+<BaseLayout title={`ABOUT // ${SITE.brand}`} description="个人简介、工程履历时间线、系统架构拆解、工程原则与主力硬件软件装备清单。">
+  <div class="max-w-[960px] mx-auto px-4 sm:px-8">
+    <section class="ui-page-header" data-reveal="instant">
+      <div class="ui-kicker mb-3">
+        <span class="ui-kicker-dot" aria-hidden="true"></span>
+        <span>ABOUT · {PROFILE.handle}</span>
+      </div>
+      <h1 class="ui-page-title">
+        {PROFILE.name} — {PROFILE.role}
+      </h1>
+      <p class="ui-page-lead mt-3.5 [text-wrap:pretty]">
+        {PROFILE.oneLiner} {PROFILE.bio}
+      </p>
+
+      <div class="mt-6 pt-5 border-t border-hairline/75 flex flex-wrap items-center justify-between gap-4">
+        <dl class="flex flex-wrap items-center gap-x-6 gap-y-2 font-mono text-[11px]">
+          {PROFILE.metrics.map((m) => (
+            <div class="flex items-baseline gap-2">
+              <dt class="text-faint tracking-[0.1em]">{m.label}</dt>
+              <dd class="text-ink font-medium tabular-nums">{m.value}</dd>
+            </div>
+          ))}
+        </dl>
+        <div class="flex flex-wrap items-center gap-2">
+          <a href="#experience" class="ui-btn ui-btn--sm">
+            个人履历 ↓
+          </a>
+          <a href="#about-arch-totem" class="ui-btn ui-btn--sm">
+            站点架构
+          </a>
+          <a href="/shelf" class="ui-btn ui-btn--sm">
+            装备与书架 →
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- 01 · EXPERIENCE -->
+    <section id="experience" class="pb-12 sm:pb-14 border-b border-hairline/80 space-y-6" data-reveal>
+      <div class="space-y-1.5">
+        <div class="font-mono text-[10.5px] tracking-[0.12em] text-muted">01 · EXPERIENCE</div>
+        <h2 class="font-display text-[20px] sm:text-[22px] font-semibold tracking-[-0.02em] text-ink">
+          个人履历
+        </h2>
+      </div>
+
+      <!-- Precision Instrument Trajectory Ruler -->
+      <div class="border-t border-hairline/70 pt-4 pb-1" aria-hidden="true">
+        <div class="flex items-end justify-between gap-4 font-mono mb-2">
+          <div class="flex flex-col gap-0.5">
+            <span class="text-[11px] font-semibold tracking-[0.06em] text-ink tabular-nums">2022</span>
+            <span class="text-[10px] tracking-[0.08em] text-muted">CS · FOUNDATION</span>
+          </div>
+          <div class="hidden sm:flex flex-col items-center gap-0.5">
+            <span class="text-[9.5px] tracking-[0.14em] text-faint">PYSPARK · ML · MCP</span>
+          </div>
+          <div class="flex flex-col items-end gap-0.5">
+            <span class="text-[11px] font-semibold tracking-[0.06em] text-accent tabular-nums">2026 — NOW</span>
+            <span class="text-[10px] tracking-[0.08em] text-muted">AI · FULL-STACK</span>
+          </div>
+        </div>
+        <div class="relative flex items-center">
+          <svg
+            viewBox="0 0 720 20"
+            class="w-full h-auto block text-ink overflow-visible"
+            fill="none"
+          >
+            <!-- Base dashed calibration rail -->
+            <line
+              x1="12"
+              y1="10"
+              x2="708"
+              y2="10"
+              stroke="var(--border-strong)"
+              stroke-width="1"
+              stroke-dasharray="3 4"
+              stroke-opacity="0.7"
+            />
+            <!-- Precision caliper graduation ticks -->
+            {
+              Array.from({ length: 17 }, (_, i) => {
+                const x = 44 + i * 39.5;
+                const major = i % 4 === 0;
+                const y1 = major ? 5.5 : 7.5;
+                const y2 = major ? 14.5 : 12.5;
+                return (
+                  <line
+                    x1={x}
+                    y1={y1}
+                    x2={x}
+                    y2={y2}
+                    stroke={major ? 'var(--border-strong)' : 'var(--border-hairline)'}
+                    stroke-width="1"
+                  />
+                );
+              })
+            }
+            <!-- Solid span highlighting recent SWE phase -->
+            <line
+              x1="540"
+              y1="10"
+              x2="704"
+              y2="10"
+              stroke="var(--accent)"
+              stroke-width="1.25"
+              stroke-opacity="0.75"
+            />
+            <!-- Origin node: 2022 education -->
+            <circle cx="8" cy="10" r="4.5" fill="var(--bg-canvas)" stroke="var(--ink-primary)" stroke-width="1.4" />
+            <!-- Midpoint milestone tick -->
+            <line x1="360" y1="4" x2="360" y2="16" stroke="var(--border-strong)" stroke-width="1.2" />
+            <!-- Current node: 2026 — NOW ringed accent dot -->
+            <circle cx="711" cy="10" r="7" stroke="var(--accent)" stroke-opacity="0.35" stroke-width="1" />
+            <circle cx="711" cy="10" r="3.6" fill="var(--accent)" />
+          </svg>
+        </div>
+      </div>
+
+      <div class="border-y border-hairline/80 divide-y divide-hairline/65">
+        {
+          PROFILE.experience.map((exp, index) => (
+            <article class="py-6 sm:py-7 grid grid-cols-1 md:grid-cols-[204px_minmax(0,1fr)] gap-4 md:gap-8 items-start">
+              <div class="space-y-1.5 font-mono">
+                <div class="flex items-center gap-2.5">
+                  <span
+                    class="w-[26px] h-[26px] rounded-[5px] border border-hairline/85 bg-surface/80 inline-flex items-center justify-center text-ink-secondary shrink-0"
+                    aria-hidden="true"
+                  >
+                    {exp.kind === 'education' ? (
+                      <svg viewBox="0 0 16 16" class="w-[14px] h-[14px]" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="8" cy="3.4" r="1.4" />
+                        <path d="M7.2 4.6 3.5 13M8.8 4.6l3.7 8.4" />
+                        <path d="M4.6 9.6h6.8" />
+                        <path d="M2 13h12" stroke-opacity="0.45" />
+                      </svg>
+                    ) : (
+                      <svg viewBox="0 0 16 16" class="w-[14px] h-[14px]" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="3.5" y="3.5" width="9" height="9" rx="1.5" />
+                        <path d="M6 1.5v2M10 1.5v2M6 12.5v2M10 12.5v2M1.5 6h2M1.5 10h2M12.5 6h2M12.5 10h2" stroke-opacity="0.7" />
+                        <circle cx="8" cy="8" r="1.4" fill="var(--accent)" stroke="none" />
+                      </svg>
+                    )}
+                  </span>
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-2 text-[11px]">
+                      <span class="text-accent font-medium tabular-nums">
+                        {String(index + 1).padStart(2, '0')}
+                      </span>
+                      <span class="text-ink font-medium tracking-[0.04em] tabular-nums whitespace-nowrap">
+                        {exp.period}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+                <div class="text-[11px] text-muted pl-[36px]">{exp.org}</div>
+                <div class="flex flex-wrap items-center gap-2 pt-0.5 pl-[36px]">
+                  <span class="text-[10.5px] text-faint">{exp.location}</span>
+                  {exp.current && (
+                    <span class="ui-status-pill" data-status="live">
+                      <span class="ui-status-dot" aria-hidden="true"></span>
+                      <span>当前</span>
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              <div class="min-w-0 space-y-3">
+                <div>
+                  <h3 class="text-[17px] font-medium tracking-[-0.015em] text-ink">
+                    {exp.role}
+                  </h3>
+                  <p class="text-[13.5px] leading-relaxed text-ink-secondary mt-1.5">
+                    {exp.summary}
+                  </p>
+                </div>
+
+                <ul class="space-y-1.5 text-[13px] leading-[1.68] text-muted list-none pl-0">
+                  {exp.highlights.map((bullet) => (
+                    <li class="flex items-start gap-2.5">
+                      <span class="font-mono text-[10px] text-accent mt-1.5 shrink-0">—</span>
+                      <span>{bullet}</span>
+                    </li>
+                  ))}
+                </ul>
+
+                {exp.stack.length > 0 && (
+                  <p class="font-mono text-[11px] text-muted pt-1">
+                    {exp.stack.join(' · ')}
+                  </p>
+                )}
+              </div>
+            </article>
+          ))
+        }
+      </div>
+    </section>
+
+    <!-- 02 · ARCHITECTURE -->
+    <section id="about-arch-totem" class="py-10 sm:py-14 border-b border-hairline/80" data-reveal>
+      <div class="space-y-1.5 mb-7">
+        <div class="font-mono text-[10.5px] tracking-[0.12em] text-muted">02 · ARCHITECTURE</div>
+        <h2 class="font-display text-[20px] sm:text-[22px] font-semibold tracking-[-0.02em] text-ink">
+          站内四层结构
+        </h2>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-[minmax(0,340px)_minmax(0,1fr)] gap-8 lg:gap-10 items-center">
+        <div class="about-slice-stage">
+          <div class="slice-media-box dark:bg-[#171a20] dark:p-3 dark:rounded-[12px]">
+            <img
+              src="/assets/island/slice-light.webp"
+              alt="Liz Folio 四层精密架构解构切片"
+              class="about-slice-img dark:brightness-[0.82] dark:contrast-[1.05]"
+              width="462"
+              height="456"
+              decoding="async"
+              draggable="false"
+            />
+            {
+              archLayers.map((layer) => (
+                <button
+                  type="button"
+                  data-about-pin={layer.idx}
+                  data-active={layer.idx === 0 ? 'true' : 'false'}
+                  aria-pressed={layer.idx === 0 ? 'true' : 'false'}
+                  class="slice-pin"
+                  style={`--pin-y: ${layer.pinY};`}
+                  aria-label={`${layer.code} ${layer.name}`}
+                >
+                  <span class="slice-pin-dot" aria-hidden="true"></span>
+                  <span class="slice-pin-line" aria-hidden="true"></span>
+                  <span class="slice-pin-code">{layer.code}</span>
+                  <span class="slice-pin-name">{layer.name}</span>
+                </button>
+              ))
+            }
+          </div>
+        </div>
+
+        <div class="space-y-1.5">
+          {
+            archLayers.map((layer) => (
+              <button
+                type="button"
+                data-arch-layer={layer.idx}
+                data-active={layer.idx === 0 ? 'true' : 'false'}
+                aria-pressed={layer.idx === 0 ? 'true' : 'false'}
+                class="w-full text-left py-4 px-4 rounded-[10px] border border-transparent transition-colors cursor-pointer group flex items-start gap-3.5 hover:bg-surface/60 data-[active=true]:bg-surface data-[active=true]:border-hairline"
+              >
+                <span class="mt-0.5 font-mono text-[11px] font-semibold tracking-[0.08em] text-faint group-data-[active=true]:text-accent tabular-nums shrink-0">
+                  {layer.code}
+                </span>
+                <div class="min-w-0 space-y-1">
+                  <div class="text-[14.5px] font-semibold tracking-[-0.01em] text-ink">
+                    {layer.title}
+                  </div>
+                  <p class="text-[13px] text-ink-secondary leading-[1.68]">
+                    {layer.desc}
+                  </p>
+                </div>
+              </button>
+            ))
+          }
+        </div>
+      </div>
+    </section>
+
+    <!-- 03 · PRINCIPLES & 04 · GEAR -->
+    <section class="grid grid-cols-1 md:grid-cols-2 border-b border-hairline/80 bg-transparent" data-reveal>
+      <div class="py-10 sm:py-12 md:pr-10 border-b md:border-b-0 md:border-r border-hairline/80 space-y-5">
+        <div class="space-y-1.5">
+          <div class="font-mono text-[10.5px] tracking-[0.12em] text-muted">03 · PRINCIPLES</div>
+          <h2 class="font-display text-[19px] sm:text-[21px] font-semibold tracking-[-0.02em] text-ink">
+            工程原则
+          </h2>
+        </div>
+        <ul class="space-y-4 text-[14px] text-ink-secondary leading-[1.74]">
+          <li>
+            <strong class="font-semibold text-ink">世界观统一：</strong>界面不是散落组件，所有导航、按钮、编号和文案共同服务于同一个精密仪器隐喻。
+          </li>
+          <li>
+            <strong class="font-semibold text-ink">按键与声音即反馈：</strong>飞轮棘轮与轻脆微动开关声是网页端少有的高确定性触觉校验。
+          </li>
+          <li>
+            <strong class="font-semibold text-ink">皮肤与内容彻底解耦：</strong>文章永远是纯粹的 MDX，任何配色、字体或暗色模式微调只改一个 CSS 文件。
+          </li>
+        </ul>
+      </div>
+
+      <div class="py-10 sm:py-12 md:pl-10 space-y-5">
+        <div class="flex items-end justify-between gap-3">
+          <div class="space-y-1.5">
+            <div class="font-mono text-[10.5px] tracking-[0.12em] text-muted">04 · GEAR</div>
+            <h2 class="font-display text-[19px] sm:text-[21px] font-semibold tracking-[-0.02em] text-ink">
+              主力设备与设计锚点
+            </h2>
+          </div>
+          <a href="/shelf" class="ui-action-link pb-0.5">
+            <span>完整清单</span>
+            <span class="ui-action-arr" aria-hidden="true">→</span>
+          </a>
+        </div>
+        <dl class="border-y border-hairline/75 divide-y divide-hairline/60 text-[13px]">
+          {
+            TELEMETRY.gear.map((g) => (
+              <div class="py-3 flex justify-between gap-4 items-baseline">
+                <dt class="inline-flex items-center gap-2 font-mono text-[11px] text-muted shrink-0">
+                  <span class="w-[14px] h-[14px] inline-flex items-center justify-center text-faint shrink-0" aria-hidden="true">
+                    {g.slot === 'WORKSTATION' && (
+                      <svg viewBox="0 0 16 16" class="w-[14px] h-[14px]" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="2.2" y="4.5" width="11.6" height="6.8" rx="1.6" />
+                        <path d="M4.2 11.3h7.6" />
+                        <circle cx="11.2" cy="8.8" r="0.7" fill="var(--accent)" stroke="none" />
+                      </svg>
+                    )}
+                    {g.slot === 'WINDOWS / GPU' && (
+                      <svg viewBox="0 0 16 16" class="w-[14px] h-[14px]" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="3" y="3.2" width="10" height="7" rx="1" />
+                        <path d="M1.4 12.2h13.2" />
+                      </svg>
+                    )}
+                    {g.slot === 'INPUT' && (
+                      <svg viewBox="0 0 16 16" class="w-[14px] h-[14px]" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="1.8" y="4.2" width="12.4" height="7.6" rx="1.2" />
+                        <path d="M4.2 6.8h.1M6.7 6.8h.1M9.2 6.8h.1M11.7 6.8h.1M5.2 9.4h5.6" />
+                      </svg>
+                    )}
+                    {g.slot === 'DESIGN REF' && (
+                      <svg viewBox="0 0 16 16" class="w-[14px] h-[14px]" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M2.2 5.4V2.8h2.6M13.8 5.4V2.8h-2.6M2.2 10.6v2.6h2.6M13.8 10.6v2.6h-2.6" />
+                        <circle cx="8" cy="8" r="2.2" />
+                        <circle cx="8" cy="8" r="0.6" fill="var(--accent)" stroke="none" />
+                      </svg>
+                    )}
+                  </span>
+                  <span>{g.slot}</span>
+                </dt>
+                <dd class="text-ink text-right">
+                  <span class="font-medium">{g.item}</span>
+                  <span class="text-muted block text-[11.5px] mt-0.5">{g.note}</span>
+                </dd>
+              </div>
+            ))
+          }
+        </dl>
+      </div>
+    </section>
+
+    <!-- 05 · NOW & CONTACT -->
+    <section class="py-10 sm:py-14 space-y-5" data-reveal>
+      <div class="flex items-end justify-between gap-4">
+        <div class="space-y-1.5">
+          <div class="font-mono text-[10.5px] tracking-[0.12em] text-muted">05 · NOW</div>
+          <h2 class="font-display text-[20px] sm:text-[22px] font-semibold tracking-[-0.02em] text-ink">
+            近况与联系
+          </h2>
+        </div>
+        {SITE.modules.now && (
+          <a href="/now" class="ui-action-link pb-0.5">
+            <span>近况页</span>
+            <span class="ui-action-arr" aria-hidden="true">→</span>
+          </a>
+        )}
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 border-t border-hairline/80">
+        <div class="py-6 md:pr-10 border-b md:border-b-0 md:border-r border-hairline/80 space-y-3.5">
+          <div class="text-[12px] font-medium text-muted">近期关注</div>
+          <p class="text-[14.5px] font-medium text-ink leading-[1.68]">{TELEMETRY.nowStatus.focus}</p>
+          <p class="text-[13px] text-ink-secondary leading-[1.68] pt-3 border-t border-hairline/60">
+            <span class="text-muted mr-2">正在阅读</span>
+            {TELEMETRY.nowStatus.reading}
+          </p>
+        </div>
+
+        <div class="py-6 md:pl-10 flex flex-col justify-between gap-5">
+          <div class="space-y-2">
+            <div class="text-[12px] font-medium text-muted">联系方式</div>
+            <p class="text-[13.5px] text-ink-secondary leading-[1.68]">
+              欢迎通过 GitHub 或 X 联系交流系统设计、交互原型或博客互链。
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            {
+              SITE.author.email && (
+                <a
+                  href={`mailto:${SITE.author.email}`}
+                  class="ui-btn ui-btn--sm ui-btn--primary"
+                >
+                  发邮件 ↗
+                </a>
+              )
+            }
+            <a
+              href={SITE.author.github}
+              target="_blank"
+              rel="noopener noreferrer"
+              class:list={['ui-btn ui-btn--sm', !SITE.author.email && 'ui-btn--primary']}
+            >
+              GitHub ↗
+            </a>
+            <a
+              href={SITE.author.x}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="ui-btn ui-btn--sm"
+            >
+              X ↗
+            </a>
+            <a
+              href="/subscribe"
+              class="ui-btn ui-btn--sm ui-btn--ghost"
+            >
+              订阅更新 →
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+</BaseLayout>
+
+<script>
+  import { playSound } from '@/lib/sound';
+
+  let aboutCleanup: (() => void) | null = null;
+  let lastAboutEl: HTMLElement | null = null;
+
+  function initAboutArch() {
+    const root = document.getElementById('about-arch-totem');
+    if (!root || root === lastAboutEl) return;
+    lastAboutEl = root;
+
+    aboutCleanup?.();
+    const ac = new AbortController();
+    const { signal } = ac;
+
+    const pins = [...root.querySelectorAll<HTMLButtonElement>('[data-about-pin]')];
+    const layers = [...root.querySelectorAll<HTMLButtonElement>('[data-arch-layer]')];
+    let active = 0;
+
+    const selectLayer = (idx: number, withSound = false, focusLayer = false) => {
+      const clamped = (idx + layers.length) % layers.length;
+      if (clamped !== active) {
+        active = clamped;
+        pins.forEach((p) => {
+          const isMatch = Number(p.dataset.aboutPin) === clamped;
+          p.dataset.active = String(isMatch);
+          p.setAttribute('aria-pressed', String(isMatch));
+        });
+        layers.forEach((l) => {
+          const isMatch = Number(l.dataset.archLayer) === clamped;
+          l.dataset.active = String(isMatch);
+          l.setAttribute('aria-pressed', String(isMatch));
+        });
+        if (withSound) playSound('tick');
+      }
+      if (focusLayer) {
+        layers[clamped]?.focus();
+      }
+    };
+
+    pins.forEach((p) => {
+      const idx = Number(p.dataset.aboutPin || 0);
+      p.addEventListener('pointerenter', () => selectLayer(idx, false), { signal });
+      p.addEventListener('focus', () => selectLayer(idx, false), { signal });
+      p.addEventListener('click', () => selectLayer(idx, true), { signal });
+    });
+
+    layers.forEach((l) => {
+      const idx = Number(l.dataset.archLayer || 0);
+      l.addEventListener('pointerenter', () => selectLayer(idx, false), { signal });
+      l.addEventListener('focus', () => selectLayer(idx, false), { signal });
+      l.addEventListener('click', () => selectLayer(idx, true), { signal });
+      l.addEventListener(
+        'keydown',
+        (e) => {
+          if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
+            e.preventDefault();
+            selectLayer(idx + 1, true, true);
+          } else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
+            e.preventDefault();
+            selectLayer(idx - 1, true, true);
+          }
+        },
+        { signal }
+      );
+    });
+
+    aboutCleanup = () => {
+      ac.abort();
+      lastAboutEl = null;
+    };
+  }
+
+  document.addEventListener('astro:page-load', initAboutArch);
+  document.addEventListener('astro:before-swap', () => {
+    aboutCleanup?.();
+    lastAboutEl = null;
+  });
+  if (document.readyState !== 'loading') {
+    initAboutArch();
+  }
+</script>

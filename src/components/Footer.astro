@@ -1,0 +1,99 @@
+---
+import { SITE, getActiveNav } from '@/config/site';
+---
+
+<footer data-site-footer class="border-t border-hairline/75 bg-surface/45 backdrop-blur-sm">
+  <div class="max-w-[960px] mx-auto px-5 sm:px-8">
+    <!-- Row 1: Brand Seal & Subtitle (Left) + Social Icon Cluster (Right) -->
+    <div class="pt-9 pb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+      <div class="space-y-1.5 min-w-0">
+        <div class="flex flex-wrap items-center gap-2.5 text-ink">
+          <svg
+            viewBox="0 0 100 100"
+            class="w-5 h-5 rounded-[3px] shrink-0 text-ink"
+            aria-hidden="true"
+          >
+            <path
+              d="M 0 0 H 100 V 100 H 0 Z M 17 0 V 53 L 30 66 H 46 V 51 H 35 V 0 Z M 53 100 V 44 C 53 27 64 17 82 17 H 84 V 33 H 81 C 74 33 70 36 70 43 V 51 H 83 V 66 H 70 V 100 Z"
+              fill="currentColor"
+              fill-rule="evenodd"
+            />
+            <rect x="88" y="17" width="12" height="16" fill="var(--accent)" />
+          </svg>
+          <span class="font-display text-[13.5px] font-semibold tracking-[-0.02em]">{SITE.navBrand}</span>
+          <span class="text-faint text-[11px]" aria-hidden="true">·</span>
+          <span class="font-mono text-[11px] text-faint tabular-nums">{SITE.coords.short}</span>
+        </div>
+        <p class="text-[12px] text-muted tracking-[0.01em] whitespace-nowrap">
+          AI 应用、数据工程与精密交互档案
+        </p>
+      </div>
+
+      <div class="flex items-center gap-1.5 shrink-0" aria-label="Social & Feeds">
+        {
+          SITE.socials.map((social) => (
+            <a
+              href={social.href}
+              target={social.external ? '_blank' : undefined}
+              rel={social.external ? 'noopener noreferrer' : undefined}
+              title={social.label}
+              aria-label={social.label}
+              class="w-[30px] h-[30px] rounded-[5px] border border-hairline/90 bg-surface/75 text-muted hover:text-ink hover:border-border-strong hover:bg-elevated inline-flex items-center justify-center transition-all duration-150"
+            >
+              {social.id === 'github' && (
+                <svg viewBox="0 0 16 16" class="w-[15px] h-[15px]" fill="currentColor" aria-hidden="true">
+                  <path d="M8 1.5a6.5 6.5 0 0 0-2.05 12.67c.33.06.45-.14.45-.31v-1.1c-1.82.4-2.2-.88-2.2-.88-.3-.75-.73-.95-.73-.95-.6-.4.05-.4.05-.4.66.05 1 .68 1 .68.59 1 1.54.71 1.92.54.06-.42.23-.71.42-.88-1.45-.17-2.98-.73-2.98-3.23 0-.71.26-1.3.67-1.75-.07-.17-.29-.83.06-1.73 0 0 .55-.18 1.8.67a6.2 6.2 0 0 1 3.26 0c1.25-.85 1.8-.67 1.8-.67.35.9.13 1.56.06 1.73.42.45.67 1.04.67 1.75 0 2.51-1.53 3.06-2.99 3.22.24.2.45.6.45 1.21v1.8c0 .17.12.37.45.31A6.5 6.5 0 0 0 8 1.5Z" />
+                </svg>
+              )}
+
+              {social.id === 'bilibili' && (
+                <svg viewBox="0 0 16 16" class="w-[16px] h-[16px]" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M5.4 2.4 7.3 4.6" />
+                  <path d="M10.6 2.4 8.7 4.6" />
+                  <rect x="2.1" y="4.7" width="11.8" height="8.7" rx="2.4" />
+                  <path d="M5.7 8.1v1.7" />
+                  <path d="M10.3 8.1v1.7" />
+                </svg>
+              )}
+
+              {social.id === 'x' && (
+                <svg viewBox="0 0 16 16" class="w-[14px] h-[14px]" fill="currentColor" aria-hidden="true">
+                  <path d="M9.52 6.77 14.48 1h-1.17L9 6.01 5.56 1H1.6l5.2 7.57L1.6 14.6h1.17l4.55-5.29 3.63 5.29h3.96L9.52 6.77Zm-1.6 1.87-.53-.75-4.2-6h1.8l3.38 4.84.53.75 4.4 6.29h-1.8L7.92 8.64Z" />
+                </svg>
+              )}
+
+              {social.id === 'email' && (
+                <svg viewBox="0 0 16 16" class="w-[15px] h-[15px]" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="2" y="3.4" width="12" height="9.2" rx="1.8" />
+                  <path d="m2.7 4.4 5.3 4.1 5.3-4.1" />
+                </svg>
+              )}
+
+              {social.id === 'rss' && (
+                <svg viewBox="0 0 16 16" class="w-[15px] h-[15px]" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true">
+                  <path d="M3.2 3.2a9.6 9.6 0 0 1 9.6 9.6" />
+                  <path d="M3.2 7.2a5.6 5.6 0 0 1 5.6 5.6" />
+                  <circle cx="4.1" cy="11.9" r="1.15" fill="currentColor" stroke="none" />
+                </svg>
+              )}
+            </a>
+          ))
+        }
+      </div>
+    </div>
+
+    <!-- Row 2: Module Navigation (Left) + Copyright (Right) -->
+    <div class="border-t border-hairline/65 pt-5 pb-10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <nav aria-label="Footer Navigation" class="flex flex-wrap items-center gap-x-4 gap-y-2 font-display text-[12px] font-medium tracking-[-0.005em] text-muted">
+        {getActiveNav().map((item) => (
+          <a href={item.href} class="hover:text-ink transition-colors whitespace-nowrap">{item.label}</a>
+        ))}
+        <a href="/subscribe" class="text-ink-secondary hover:text-accent transition-colors whitespace-nowrap">Subscribe</a>
+      </nav>
+
+      <div class="font-mono text-[11px] text-faint whitespace-nowrap shrink-0">
+        © 2026 Liz · {SITE.author.handle}
+      </div>
+    </div>
+  </div>
+</footer>

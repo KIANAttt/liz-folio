@@ -1,0 +1,76 @@
+---
+title: "AI Image Cloud Search 工程复盘：多模态结构化理解与可解释语义检索"
+subtitle: "零构建单入口 Python + SQLite 原型，如何平衡视觉结构化解析、显式状态机与混合排序"
+trackId: "DOC. 10"
+side: "A"
+category: "ai"
+series: "AI 应用工程"
+seriesOrder: 2
+pubDate: 2026-12-18
+readingMinutes: 11
+tags: ["Multimodal", "Python", "SQLite", "Semantic Search"]
+summary: "复盘 ai-image-cloud-search 的系统设计与取舍：通过轻量本地栈、结构化视觉元数据 Schema、显式任务状态机与字面/向量混合重排，让自然语言找图既准确又可解释。"
+counterStamp: "0794"
+featured: true
+draft: false
+---
+import Callout from '@/components/mdx/Callout.astro';
+import MarginNote from '@/components/mdx/MarginNote.astro';
+
+随手保存一张截图或商品图很容易，难的是两周后仅凭一句模糊印象（比如「白色运动鞋」「印着卡通图案的 T 恤」「蓝色杯子」）把它重新找出来。[AI Image Cloud Search](https://github.com/KIANAttt/ai-image-cloud-search) 是一个面向作品集展示的本地 AI 图片云盘原型，核心只验证一件事：**能不能把「人工打标签」前移成视觉模型的结构化理解，同时让每一次搜索命中都可解释，而不是黑箱**。
+
+## 为什么刻意选择「零构建单入口」技术栈
+
+作为一个单用户本地原型，没有必要上来就搭重型微服务和独立向量数据库。项目采用极简且便于演示的组合：
+
+- **服务端**：Python 3 标准库 `HTTPServer`，单文件入口 `app.py`
+- **存储层**：SQLite（主表 `items`）+ 本地 `uploads/` 文件目录
+- **前端**：原生 HTML / CSS / JavaScript，无前端打包链路
+- **模型接入**：兼容 OpenAI 协议的多模态接口（仓库提供 `run_with_qwen.sh` 与 `run_with_minimax.sh` 两种启动脚本，默认推荐 `qwen3-vl-plus`）
+
+这种取舍把全部研发时间留在最关键的闭环上：上传 → 视觉结构化理解 → 混合检索 → 结果命中解释。
+
+## 分层视觉理解 Schema：兼容旧记录，聚焦语义主轴
+
+在 SQLite 的 `items` 表中，字段明确分成「旧兼容字段」与「AI 理解主轴字段」两层：<MarginNote id="1">项目前期做过一轮 cleanup：对早期带电商 metadata 味道的旧描述降噪，让 `title / description / source_platform / source_url` 仅作兼容保留，不再进入前端主展示。</MarginNote>
+
+- **语义理解核心**：`caption`（自然语言描述）、`tags`（检索标签）、`searchable_text`（聚合检索串）
+- **结构化细粒度字段**：`attributes`（外观/材质/场景属性）、`entities`（实体候选）、`entity_confidence`（实体置信度）、`ocr_text`（图中文字）
+- **向量增强字段**：`embedding_text`、`embedding_vector`、`embedding_model`、`embedding_updated_at`
+- **状态与可观测字段**：`analysis_mode`、`analysis_status`、`analysis_attempts`、`analysis_error`
+
+上传图片后，服务端统一进入 `run_analysis_job(...)`，将图片以 Base64 data URL 发给视觉模型并约束返回结构化 JSON（例如 `caption`、`tags`、`searchable_text`），确保入库内容可直接参与多字段加权匹配。
+
+## 显式任务状态机：拒绝「假装理解成功」
+
+多模态 API 在本地演示时经常遇到超时、未配置密钥或返回格式异常。项目没有悄悄吞掉错误，而是维护了四个显式状态：
+
+```text
+upload saved
+   └── pending ──> run_analysis_job(...)
+                      ├── success ───────────────────────> ai        (AI mode)
+                      ├── invalid / timeout (retry <= 2) ─┐
+                      └── no key / unsupported / exhausted ┴─> fallback (规则保底 + 明确标识)
+                                                           └─> failed   (支持单图重新分析)
+```
+
+<Callout type="warning" title="Fallback 必须诚实表达">
+在没有模型配置或主链路失败时，系统会基于备注、标题、文件名清洗以及可选的 `styles.csv` 本地弱语义提示生成基础 `caption` 与规则标签，保证上传流程不中断。但页面会明确标记为 `Fallback mode` 而非 `AI mode`，并在 `failed` 状态下提供单图「重新分析」入口，避免用户只能删图重传碰运气。
+</Callout>
+
+## 可解释的混合检索与逐级降级
+
+相比直接上纯向量检索，本项目采用两阶段 **Hybrid Ranking**：
+
+1. **第一阶段：多字段加权文本检索**。对查询词做中英文混合 token 拆分，按优先级匹配 `caption`、`tags`、`attributes`、`entities`、`searchable_text` 与用户 `note`（旧 `title / description` 仅做低权重兼容）。
+2. **第二阶段：Embedding 语义增强排序**。基于 `caption + tags + searchable_text + attributes + entities` 拼接 `embedding_text`，在 Python 本地计算查询向量与文档向量的余弦相似度，并以固定权重融合得分：
+
+```text
+final_score = 0.55 * text_score + 0.45 * vector_score
+```
+
+当环境里未配置 Embedding 模型、单条旧记录缺少向量、或实时 query embedding 调用失败时，检索链路会自动回退到纯文本检索，同时旧数据只在上传或搜索时**按需懒补齐**，不会在启动阶段阻塞全量重算。详情区也会同步展示原图、命中的 `caption` / `tags` / `attributes` / `entities` / `ocr_text` 以及当前处于 `AI mode` 还是 `Fallback mode`。
+
+## 已知边界与下一步
+
+当前原型刻意不涉及多用户鉴权、分布式队列与大规模向量索引；后续如果继续演进，最值得投入的三个方向是：**更细粒度的服饰/商品类目识别**、**更稳定的角色与实体候选排序**，以及把单文件 `app.py` 拆分为更清晰的模块边界。

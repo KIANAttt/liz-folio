@@ -1,0 +1,29 @@
+---
+interface Props {
+  type?: 'note' | 'tip' | 'warning' | 'principle';
+  title?: string;
+}
+
+const { type = 'note', title } = Astro.props;
+
+const META = {
+  note: { badge: 'NOTE', defaultTitle: '档案批注', border: 'border-l-border-strong', dot: 'bg-muted' },
+  tip: { badge: 'TIP', defaultTitle: '工程建议', border: 'border-l-sound', dot: 'bg-sound' },
+  warning: { badge: 'WARN', defaultTitle: '边界警示', border: 'border-l-rec', dot: 'bg-rec' },
+  principle: { badge: 'PRINCIPLE', defaultTitle: '核心原则', border: 'border-l-accent', dot: 'bg-accent' },
+} as const;
+
+const cfg = META[type];
+---
+
+<aside class={`my-7 rounded-[10px] border border-hairline/90 border-l-[2.5px] ${cfg.border} bg-surface/85 px-5 py-4`}>
+  <div class="flex items-center gap-2 mb-2">
+    <span class={`w-1.5 h-1.5 rounded-full shrink-0 ${cfg.dot}`} aria-hidden="true"></span>
+    <span class="font-mono text-[10.5px] font-medium tracking-[0.1em] uppercase text-muted">{cfg.badge}</span>
+    <span class="text-faint text-[11px]" aria-hidden="true">·</span>
+    <span class="text-[13.5px] font-medium text-ink">{title || cfg.defaultTitle}</span>
+  </div>
+  <div class="text-[14.5px] leading-[1.78] text-ink-secondary [&>p]:m-0 [&>p+p]:mt-2.5">
+    <slot />
+  </div>
+</aside>

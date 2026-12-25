@@ -1,0 +1,62 @@
+---
+title: "LLM 基础学习路线：从 Token 与自回归生成到本地推理"
+subtitle: "梳理从条件概率推演、Transformer 与 MoE 结构，到量化精度与 Prefill / Decode 性能指标的六步主线"
+trackId: "DOC. 02"
+side: "B"
+category: "notes"
+series: "学习与知识手记"
+seriesOrder: 1
+pubDate: 2026-10-14
+readingMinutes: 5
+tags: ["LLM", "Tokenization", "Local Inference", "CS324"]
+summary: "整理大语言模型基础学习路线与本地推理排查框架：以 Stanford CS324 的 Token 与自回归条件概率为起点，串联架构差异、Ollama / GGUF / MLX 边界、量化精度与 TTFT / TPS 性能观察。"
+counterStamp: "0514"
+featured: false
+draft: false
+---
+import Callout from '@/components/mdx/Callout.astro';
+import MarginNote from '@/components/mdx/MarginNote.astro';
+
+开始系统补齐大语言模型（LLM）原理之前，很容易直接跳进微调、RAG 或 Agent 框架，却在遇到显存占用、量化损失或延迟抖动时缺乏底层的判断坐标。这份路线图把已接触的零散概念按依赖顺序拆成六步，每一步都要求用**最小例子和可核对的来源**验证理解，而不是只记住名词。
+
+## 六步学习主线
+
+| 顺序 | 主题 | 核心问题 |
+| :--- | :--- | :--- |
+| 01 | LLM / Token / Transformer / 参数 | 文本进入模型后如何切分、编码，并转化为下一 Token 概率 |
+| 02 | Attention / Dense / MoE | 上下文之间如何建立依赖，稠密参数与稀疏专家网络有何取舍 |
+| 03 | Ollama / MLX / GGUF | 运行工具、推理框架与模型文件格式各自的职责边界 |
+| 04 | FP16 / BF16 / INT8 / INT4 | 数值表示精度如何影响显存占用、带宽压力与输出质量 |
+| 05 | Prefill / Decode / KV Cache | 首字计算与逐字生成的瓶颈差异，缓存为何换取时间 |
+| 06 | TTFT / TPS / 内存带宽 | 在可比条件下如何测量首字延迟与吞吐速度，并解释瓶颈来源 |
+
+后续的 Prompt Engineering、Context Engineering、Tool Calling 与 Agent 设计，都建立在这条主线之上。每次只推进一个小主题，避免同时展开过多分支。
+
+## 起点：Token 与自回归条件概率
+
+主阅读起点采用 [Stanford CS324（Winter 2022）](https://stanford-cs324.github.io/winter2022/lectures/introduction/#what-is-a-language-model) 中关于语言模型定义与 [Tokenization](https://stanford-cs324.github.io/winter2022/lectures/modeling/#tokenization) 的基础章节。三个最容易被含混带过的事实是：
+
+1. **Token 不等于词或汉字**：空格切分无法处理标点黏连、未登录词与多语言文本，Tokenizer 会在文本进入模型前把它映射到固定词表的离散编号。
+2. **分布与选中是两件事**：条件概率 `p(x₃ | x₁, x₂)` 描述的是在已知上文 `x₁, x₂` 时，词表上所有候选 Token 的概率分布；实际输出哪个 Token，还取决于解码策略（如 greedy 取最大概率，或按温度采样）。
+3. **序列概率按链式法则分解**：若人为设定 `p(A) = 0.5`、`p(B | A) = 0.4`、`p(C | A, B) = 0.6`，则序列 `[A, B, C]` 的联合概率为 `0.5 × 0.4 × 0.6 = 0.12`。
+
+## 纸笔两步自回归推演
+
+为了把“一次前向计算”与“生成整段回答”区分开，下面是一组教学用的人为分布（非真实模型输出），约定 `Prompt` 为 `[C]`、`STOP` 为终止符：
+
+| 步骤 | 已有上下文 | 候选下一 Token 分布 | Greedy 选择与更新后上下文 |
+| :--- | :--- | :--- | :--- |
+| 第 1 步 | `[C]` | `A: 0.6, B: 0.3, STOP: 0.1` | 选 `A` → 上下文变为 `[C, A]` |
+| 第 2 步 | `[C, A]` | `A: 0.2, B: 0.5, STOP: 0.3` | 选 `B` → 上下文变为 `[C, A, B]` |
+
+关键观察在于：**第一步一旦选了其他 Token（例如 `B`），第二步的条件上下文就不再是 `[C, A]`，原来的第二行分布也随之失效。**自回归生成就是不断重复「读取上下文 → 产出下一 Token 分布 → 选择 → 追加 → 继续」，直到命中 `STOP` 或达到长度上限。
+
+## 本地推理环境的边界提醒
+
+<Callout type="principle" title="不要仅凭模型标签推断架构与后端">
+在使用 Ollama 等工具管理本地模型时，标签名里的 `mlx`、`nvfp4` 或 `latest` 只能说明仓库命名，**不能单独证明实际运行的推理后端、量化格式或硬件加速路径**。做性能对比时，必须同时记录框架版本、实际加载精度、上下文长度与并发条件。<MarginNote id="1">在统一内存架构（例如 48GB 级别桌面端工作站）上跑本地模型，Decode 阶段往往更受制于内存带宽与 KV Cache 体积，而非单纯的浮点算力。</MarginNote>
+</Callout>
+
+## 下一步验证边界
+
+完成 Token、条件概率与两步手算复述后，再依次推进 Attention 输入输出形状、Dense 与 MoE 的激活参数差异，最后配合可复现的本地推理测量观察 `TTFT`、`TPS` 与内存带宽之间的关系。

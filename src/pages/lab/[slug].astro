@@ -1,0 +1,552 @@
+---
+import { getCollection, render } from 'astro:content';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import CommentsSlot from '@/components/CommentsSlot.astro';
+import { SITE, getLabKindMeta } from '@/config/site';
+import 'katex/dist/katex.min.css';
+
+export async function getStaticPaths() {
+  const specimens = (await getCollection('lab', ({ data }) => !data.draft)).sort((a, b) =>
+    a.data.specimenId.localeCompare(b.data.specimenId)
+  );
+  return specimens.map((entry, idx) => ({
+    params: { slug: entry.id },
+    props: {
+      entry,
+      prevEntry: idx > 0 ? specimens[idx - 1] : null,
+      nextEntry: idx < specimens.length - 1 ? specimens[idx + 1] : null,
+    },
+  }));
+}
+
+const { entry, prevEntry, nextEntry } = Astro.props;
+const { Content, headings } = await render(entry);
+const tocHeadings = headings.filter((h) => h.depth === 2 || h.depth === 3);
+const hasToc = tocHeadings.length >= 2;
+const kindMeta = getLabKindMeta(entry.data.kind);
+const formatDate = (d: Date) => d.toISOString().slice(0, 10);
+
+const statusTone =
+  entry.data.status === 'LIVE'
+    ? 'live'
+    : entry.data.status === 'WIP'
+      ? 'wip'
+      : 'archive';
+
+const siteOrigin = Astro.site || SITE.url;
+const specimenUrl = new URL(Astro.url.pathname, siteOrigin).toString();
+const ogImage = entry.data.preview || '/og-default.png';
+const labJsonLd: Record<string, unknown> = {
+  '@type': 'TechArticle',
+  headline: entry.data.title,
+  description: entry.data.summary,
+  datePublished: entry.data.date.toISOString(),
+  author: {
+    '@type': 'Person',
+    name: SITE.author.name,
+    alternateName: SITE.author.handle,
+    url: new URL('/about', siteOrigin).toString(),
+  },
+  publisher: {
+    '@type': 'Organization',
+    name: SITE.brand,
+    url: new URL('/', siteOrigin).toString(),
+  },
+  image: new URL(ogImage, siteOrigin).toString(),
+  url: specimenUrl,
+  mainEntityOfPage: specimenUrl,
+  inLanguage: 'zh-CN',
+  articleSection: kindMeta.label,
+  keywords: entry.data.tags.join(', '),
+};
+---
+
+<BaseLayout
+  title={`${entry.data.specimenId} · ${entry.data.title} — ${SITE.brand}`}
+  description={entry.data.summary}
+  ogType="article"
+  ogImage={ogImage}
+  pubDate={entry.data.date}
+  tags={entry.data.tags}
+  jsonLd={labJsonLd}
+  fullBleed
+>
+  <div class={hasToc ? 'max-w-[1280px] mx-auto px-4 sm:px-8 pb-12 sm:pb-16' : 'max-w-[720px] mx-auto px-4 sm:px-8 pb-12 sm:pb-16'}>
+    <div
+      class={hasToc
+        ? 'grid grid-cols-1 lg:grid-cols-[minmax(0,720px)_196px] lg:justify-center lg:gap-x-12 xl:grid-cols-[196px_minmax(0,720px)_196px] xl:gap-x-12 gap-y-0 items-start'
+        : ''}
+    >
+      <!-- Row 1 Center Column: Quiet Borderless Utility Row + Editorial Hero Header -->
+      <div class={hasToc ? 'lg:col-start-1 xl:col-start-2 w-full max-w-[720px] mx-auto lg:mx-0 min-w-0' : 'w-full min-w-0'}>
+        <!-- Quiet Borderless Top Utility Row -->
+        <div class="pt-8 sm:pt-10 pb-8 flex flex-wrap items-center justify-between gap-2 font-mono text-xs">
+          <div class="flex items-center gap-2 text-muted min-w-0">
+            <a href="/lab" class="ui-btn ui-btn--sm ui-btn--ghost ui-btn--mono -ml-2.5">
+              <svg
+                width="13"
+                height="13"
+                viewBox="0 0 16 16"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M12.5 8h-9M7 4.5L3.5 8 7 11.5" />
+              </svg>
+              <span>LAB</span>
+            </a>
+            <span class="text-hairline" aria-hidden="true">/</span>
+            <span class="font-medium text-ink-secondary tabular-nums shrink-0">
+              {entry.data.specimenId}
+            </span>
+            <span class="hidden sm:inline text-faint" aria-hidden="true">·</span>
+            <span class="hidden sm:inline text-muted truncate">{kindMeta.label}</span>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <button
+              type="button"
+              id="btn-copy-lab-link"
+              class="ui-btn ui-btn--sm ui-btn--ghost ui-btn--mono"
+              title="复制实验页面链接"
+            >
+              <svg
+                width="13"
+                height="13"
+                viewBox="0 0 16 16"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M6.8 9.2l2.4-2.4" />
+                <path d="M8.7 10.6l-1.4 1.4a2.5 2.5 0 0 1-3.5-3.5l1.4-1.4" />
+                <path d="M7.3 5.4L8.7 4a2.5 2.5 0 0 1 3.5 3.5l-1.4 1.4" />
+              </svg>
+              <span data-copy-text>复制链接</span>
+            </button>
+            <span class="ui-status-pill" data-status={statusTone}>
+              <span class="ui-status-dot" aria-hidden="true"></span>
+              <span>{entry.data.status}</span>
+            </span>
+          </div>
+        </div>
+
+        <!-- Specimen Editorial Header (closed by a single hairline, matching articles) -->
+        <header class="mb-10 pb-9 border-b border-hairline/70 space-y-6" data-reveal="instant">
+          <div class="space-y-4">
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5 font-mono text-[11px] tracking-[0.06em] uppercase text-muted">
+              <span class="inline-flex items-center gap-1.5 text-ink-secondary font-medium">
+                <svg
+                  width="13"
+                  height="13"
+                  viewBox="0 0 16 16"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.5"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  class="article-kicker-svg"
+                  aria-hidden="true"
+                >
+                  <path d="M6 2.5h4M7 2.5v3.6L3.6 12a1.3 1.3 0 0 0 1.1 2h6.6a1.3 1.3 0 0 0 1.1-2L9 6.1V2.5" />
+                  <path d="M5.4 10h5.2" />
+                </svg>
+                <span>{kindMeta.shortLabel} · {kindMeta.label}</span>
+              </span>
+              <span class="text-faint" aria-hidden="true">·</span>
+              <time class="inline-flex items-center gap-1.5 tabular-nums">
+                <svg
+                  width="13"
+                  height="13"
+                  viewBox="0 0 16 16"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.5"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  class="article-kicker-svg"
+                  aria-hidden="true"
+                >
+                  <rect x="2.5" y="3.5" width="11" height="10" rx="1.5" />
+                  <path d="M5.5 2v2.5M10.5 2v2.5M2.5 6.8h11" />
+                </svg>
+                <span>{formatDate(entry.data.date)}</span>
+              </time>
+              {
+                entry.data.sourceRef && (
+                  <>
+                    <span class="text-faint" aria-hidden="true">·</span>
+                    <a
+                      href={entry.data.sourceRef}
+                      data-hover-preview={!(/^https?:\/\//i.test(entry.data.sourceRef))}
+                      target={/^https?:\/\//i.test(entry.data.sourceRef) ? '_blank' : undefined}
+                      rel={/^https?:\/\//i.test(entry.data.sourceRef) ? 'noopener noreferrer' : undefined}
+                      class="inline-flex items-center gap-1.5 text-ink hover:text-accent transition-colors"
+                    >
+                      <svg
+                        width="13"
+                        height="13"
+                        viewBox="0 0 16 16"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.5"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        class="article-kicker-svg"
+                        aria-hidden="true"
+                      >
+                        <path d="M9.5 3H13v3.5M13 3L7.5 8.5" />
+                        <path d="M11.5 9.5V12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5.5a1 1 0 0 1 1-1h2.5" />
+                      </svg>
+                      <span>{entry.data.sourceLabel || 'SOURCE REF'}</span>
+                    </a>
+                  </>
+                )
+              }
+            </div>
+
+            <h1
+              id="lab-title"
+              class="font-display text-[28px] sm:text-[36px] font-semibold tracking-[-0.025em] leading-[1.24] text-ink [text-wrap:pretty] [overflow-wrap:anywhere]"
+            >
+              {entry.data.title}
+            </h1>
+
+            <p class="text-[16px] sm:text-[17.5px] text-ink-secondary leading-[1.68]">
+              {entry.data.subtitle}
+            </p>
+
+            {
+              entry.data.tags.length > 0 && (
+                <div class="flex flex-wrap items-center gap-1.5 pt-1">
+                  {entry.data.tags.map((tag) => (
+                    <a
+                      href={`/lab?tag=${encodeURIComponent(tag)}`}
+                      class="ui-chip !min-h-[24px] !px-2.5 !text-[10.5px]"
+                    >
+                      #{tag}
+                    </a>
+                  ))}
+                </div>
+              )
+            }
+          </div>
+
+          {
+            entry.data.preview && (
+              <figure class="aspect-[16/9] w-full overflow-hidden border border-hairline/85 rounded-[12px] bg-surface/60">
+                <img
+                  src={entry.data.preview}
+                  alt={entry.data.previewAlt || entry.data.title}
+                  class="w-full h-full object-cover"
+                  onerror="this.classList.add('hidden'); this.nextElementSibling?.classList.remove('hidden');"
+                />
+                <div class="hidden w-full h-full flex items-center justify-center font-mono text-xs text-muted bg-subtle">
+                  FRAME SIGNAL LOST · {entry.data.previewAlt || entry.data.title}
+                </div>
+              </figure>
+            )
+          }
+
+        </header>
+      </div>
+
+      <!-- Row 2 Center Column: Dominant 720px Prose + Aligned Prev/Next Navigation -->
+      <div class={hasToc ? 'lg:col-start-1 xl:col-start-2 w-full max-w-[720px] mx-auto lg:mx-0 min-w-0' : 'w-full min-w-0'}>
+        <article
+          id="lab-prose"
+          data-lab-code={entry.data.specimenId}
+          data-lab-title={entry.data.title}
+          class="prose-archive w-full min-w-0"
+        >
+          <Content />
+        </article>
+
+        <!-- Aligned Prev / Next Specimen Navigation -->
+        <nav
+          aria-label="上下实验样本导航"
+          class="mt-14 pt-8 border-t border-hairline/80 grid grid-cols-1 sm:grid-cols-2 gap-6"
+          data-reveal="subtle"
+        >
+          <div>
+            {
+              prevEntry ? (
+                <a href={`/lab/${prevEntry.id}`} data-hover-preview class="group block space-y-1.5">
+                  <div class="font-mono text-[11px] text-muted tracking-[0.04em]">
+                    ← PREV · {prevEntry.data.specimenId}
+                  </div>
+                  <div class="text-[15px] font-semibold text-ink group-hover:text-accent transition-colors leading-snug">
+                    {prevEntry.data.title}
+                  </div>
+                </a>
+              ) : (
+                <div class="font-mono text-[11px] text-faint">START OF SPECIMENS</div>
+              )
+            }
+          </div>
+
+          <div class="sm:text-right">
+            {
+              nextEntry ? (
+                <a href={`/lab/${nextEntry.id}`} data-hover-preview class="group block space-y-1.5">
+                  <div class="font-mono text-[11px] text-muted tracking-[0.04em]">
+                    {nextEntry.data.specimenId} · NEXT →
+                  </div>
+                  <div class="text-[15px] font-semibold text-ink group-hover:text-accent transition-colors leading-snug">
+                    {nextEntry.data.title}
+                  </div>
+                </a>
+              ) : (
+                <div class="font-mono text-[11px] text-faint">END OF SPECIMENS</div>
+              )
+            }
+          </div>
+        </nav>
+      </div>
+
+      <!-- Row 1-2 Right Column: Sleek Reading Meter + Slim Sticky TOC -->
+      {
+        hasToc && (
+          <aside class="hidden lg:block lg:col-start-2 lg:row-start-1 lg:row-span-2 xl:col-start-3 sticky top-28 lg:mt-[184px] self-start space-y-5">
+            <div class="reading-meter">
+              <div class="reading-meter-head">
+                <span>进度</span>
+                <span id="lab-reading-counter" class="reading-meter-value">0000</span>
+              </div>
+              <div class="reading-meter-track">
+                <div id="lab-reading-bar" class="reading-meter-fill" style="width: 0%;"></div>
+              </div>
+            </div>
+
+            <nav aria-label="实验目录" class="space-y-2.5">
+              <div class="ui-section-title">目录</div>
+              <ul class="space-y-1 border-l border-hairline/80 pl-3.5 text-[12.5px]">
+                {tocHeadings.map((h) => (
+                  <li class={h.depth === 3 ? 'pl-2.5' : ''}>
+                    <a
+                      href={`#${h.slug}`}
+                      data-lab-toc-link={h.slug}
+                      class="block py-1 text-muted hover:text-ink transition-colors leading-[1.42]"
+                    >
+                      {h.text}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+
+            <button
+              type="button"
+              id="btn-lab-toc-top"
+              class="ui-btn ui-btn--sm ui-btn--ghost ui-btn--mono -ml-2"
+            >
+              ↑ 回到顶部
+            </button>
+          </aside>
+        )
+      }
+    </div>
+  </div>
+
+  <!-- Pluggable Giscus Comments Slot (Aligned to 720px Center Axis) -->
+  <CommentsSlot slug={`lab-${entry.id}`} />
+
+  <!-- Mobile Bottom Sheet TOC Trigger & Drawer -->
+  {
+    hasToc && (
+      <>
+        <button
+          type="button"
+          id="lab-mobile-toc-trigger"
+          data-toc-state="visible"
+          class="lg:hidden fixed bottom-4 left-4 z-40 inline-flex items-center gap-1.5 min-h-[38px] px-3.5 rounded-full font-mono text-[11.5px] font-medium bg-surface/88 backdrop-blur-md border border-hairline/90 dark:border-white/12 text-ink shadow-[0_6px_18px_-12px_rgba(17,19,21,0.35)] dark:shadow-[0_8px_24px_-10px_rgba(0,0,0,0.6)] hover:border-border-strong transition-colors cursor-pointer"
+          aria-expanded="false"
+          aria-controls="lab-mobile-toc-drawer"
+        >
+          <span>≡ 目录</span>
+          <span class="opacity-45">·</span>
+          <span id="lab-mobile-toc-pct" class="tabular-nums">0%</span>
+        </button>
+
+        <div
+          id="lab-mobile-toc-drawer"
+          class="lg:hidden fixed inset-0 z-50 hidden items-end bg-black/45 backdrop-blur-[2px]"
+          role="dialog"
+          aria-modal="true"
+          aria-label="实验目录抽屉"
+        >
+          <div class="w-full max-h-[70vh] bg-surface border-t border-hairline rounded-t-[14px] flex flex-col overflow-hidden shadow-2xl">
+            <div class="px-5 py-3.5 border-b border-hairline/80 flex items-center justify-between font-mono text-xs">
+              <span class="font-medium text-ink">INDEX · {entry.data.specimenId}</span>
+              <button type="button" id="lab-mobile-toc-close" class="ui-btn ui-btn--sm ui-btn--ghost ui-btn--mono">
+                关闭
+              </button>
+            </div>
+            <nav aria-label="实验目录" class="p-4 overflow-y-auto space-y-1">
+              {tocHeadings.map((h) => (
+                <a
+                  href={`#${h.slug}`}
+                  data-lab-mobile-toc-link={h.slug}
+                  class={`block py-2 px-3 rounded-[6px] text-sm text-ink-secondary hover:bg-active-row transition-colors ${
+                    h.depth === 3 ? 'pl-6 text-xs text-muted' : 'font-medium'
+                  }`}
+                >
+                  {h.text}
+                </a>
+              ))}
+            </nav>
+          </div>
+        </div>
+      </>
+    )
+  }
+</BaseLayout>
+
+<script>
+  import { initMobileTocController } from '@/lib/mobile-toc';
+  import { copyTextToClipboard, enhanceProseContainers } from '@/lib/prose';
+  import { playSound } from '@/lib/sound';
+
+  let labCleanup: (() => void) | null = null;
+
+  function initLabSpecimenPage() {
+    const prose = document.getElementById('lab-prose');
+    if (!prose) return;
+
+    labCleanup?.();
+    const ac = new AbortController();
+    const { signal } = ac;
+
+    enhanceProseContainers(prose.parentElement || document);
+
+    const copyBtn = document.getElementById('btn-copy-lab-link') as HTMLButtonElement | null;
+    if (copyBtn) {
+      const labelEl = copyBtn.querySelector<HTMLElement>('[data-copy-text]') || copyBtn;
+      let timer: number | null = null;
+      copyBtn.addEventListener(
+        'click',
+        async () => {
+          await copyTextToClipboard(window.location.href.split('#')[0]);
+          playSound('click');
+          labelEl.textContent = '已复制 ✓';
+          copyBtn.dataset.copied = 'true';
+          if (timer) window.clearTimeout(timer);
+          timer = window.setTimeout(() => {
+            labelEl.textContent = '复制链接';
+            delete copyBtn.dataset.copied;
+          }, 1500);
+        },
+        { signal }
+      );
+    }
+
+    document.getElementById('btn-lab-toc-top')?.addEventListener(
+      'click',
+      () => {
+        playSound('tick');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      },
+      { signal }
+    );
+
+    const counterEl = document.getElementById('lab-reading-counter');
+    const barEl = document.getElementById('lab-reading-bar');
+    const mobPctEl = document.getElementById('lab-mobile-toc-pct');
+    const titleEl = document.getElementById('lab-title');
+    const labCode = prose.dataset.labCode || '';
+    const labTitle = prose.dataset.labTitle || '';
+
+    let readingFrame = 0;
+    const updateReading = () => {
+      readingFrame = 0;
+      const rect = prose.getBoundingClientRect();
+      const total = Math.max(1, prose.scrollHeight - window.innerHeight * 0.65);
+      const passed = Math.max(0, -rect.top + window.innerHeight * 0.2);
+      const ratio = Math.min(1, Math.max(0, passed / total));
+      const pct = Math.round(ratio * 100);
+      if (counterEl) counterEl.textContent = String(Math.round(ratio * 1000)).padStart(4, '0');
+      if (barEl) barEl.style.width = `${pct}%`;
+      if (mobPctEl) mobPctEl.textContent = `${pct}%`;
+
+      const pastH1 = Boolean(titleEl && titleEl.getBoundingClientRect().bottom < 74);
+      window.dispatchEvent(
+        new CustomEvent('archive:reading-progress', {
+          detail: { active: pastH1, ratio, code: labCode, title: labTitle },
+        })
+      );
+    };
+
+    const scheduleReading = () => {
+      if (!readingFrame) readingFrame = window.requestAnimationFrame(updateReading);
+    };
+    window.addEventListener('scroll', scheduleReading, { passive: true, signal });
+    window.addEventListener('resize', scheduleReading, { passive: true, signal });
+    const proseResize = new ResizeObserver(scheduleReading);
+    proseResize.observe(prose);
+    scheduleReading();
+
+    const tocLinks = [...document.querySelectorAll<HTMLAnchorElement>('[data-lab-toc-link]')];
+    const mobileTocLinks = [...document.querySelectorAll<HTMLAnchorElement>('[data-lab-mobile-toc-link]')];
+    const headings = tocLinks
+      .map((l) => document.getElementById(l.dataset.labTocLink || ''))
+      .filter((h): h is HTMLElement => Boolean(h));
+
+    let observer: IntersectionObserver | null = null;
+    if (headings.length > 0 && 'IntersectionObserver' in window) {
+      observer = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            if (entry.isIntersecting) {
+              const id = entry.target.id;
+              tocLinks.forEach((l) => {
+                const active = l.dataset.labTocLink === id;
+                l.classList.toggle('text-ink', active);
+                l.classList.toggle('font-medium', active);
+                l.classList.toggle('text-muted', !active);
+              });
+              mobileTocLinks.forEach((l) => {
+                const active = l.dataset.labMobileTocLink === id;
+                l.classList.toggle('bg-active-row', active);
+                l.classList.toggle('text-ink', active);
+              });
+            }
+          }
+        },
+        { rootMargin: '-18% 0px -70% 0px' }
+      );
+      headings.forEach((h) => observer?.observe(h));
+    }
+
+    const cleanupMobileToc = initMobileTocController({
+      triggerId: 'lab-mobile-toc-trigger',
+      drawerId: 'lab-mobile-toc-drawer',
+      closeId: 'lab-mobile-toc-close',
+      linkSelector: '[data-lab-mobile-toc-link]',
+    });
+
+    labCleanup = () => {
+      cleanupMobileToc();
+      ac.abort();
+      observer?.disconnect();
+      proseResize.disconnect();
+      if (readingFrame) window.cancelAnimationFrame(readingFrame);
+      window.dispatchEvent(
+        new CustomEvent('archive:reading-progress', {
+          detail: { active: false, ratio: 0, code: '', title: '' },
+        })
+      );
+    };
+  }
+
+  document.addEventListener('astro:page-load', initLabSpecimenPage);
+  document.addEventListener('astro:before-swap', () => {
+    labCleanup?.();
+    labCleanup = null;
+  });
+</script>

@@ -1,0 +1,63 @@
+---
+title: "高度解耦的三层 Design Token 换肤架构"
+subtitle: "如何用单一 tokens.css 与 Tailwind v4 @theme inline 实现零组件入侵的即时换肤"
+trackId: "DOC. 07"
+side: "B"
+category: "design"
+series: "交互工艺"
+seriesOrder: 2
+pubDate: 2026-12-04
+readingMinutes: 16
+tags: ["Design Tokens", "Tailwind v4", "CSS Architecture", "Theming"]
+summary: "为什么很多个人博客写到一半就不敢改配色或微调风格？本文以本博客自身的样式架构为例，讲解如何把皮肤与内容、布局、交互逻辑彻底解耦。"
+counterStamp: "0735"
+featured: false
+draft: false
+---
+import Callout from '@/components/mdx/Callout.astro';
+import MarginNote from '@/components/mdx/MarginNote.astro';
+import TokenPreviewLab from '@/components/mdx/TokenPreviewLab.astro';
+
+很多个人博客之所以越改越痛苦，通常在第一周就埋下了隐患：开发时顺手在几十个组件里写满了 `bg-[#f5f3ee]`、`text-stone-800`、`border-amber-500`。
+
+三个月后，当你突然想把暖灰改成冷纸白、或者想从单一强调色换成多色油墨盘时，必须满仓库做全局查找替换，甚至暗色模式还要重新挨个打补丁。
+
+## 一条铁律：所有视觉决策只认一个文件
+
+在本站架构里，所有颜色、线框、圆角、字号比例和暗色模式覆写，被强制收拢在唯一一个文件中——`src/styles/tokens.css`。<MarginNote id="1">这套约束让风格迭代变成纯增量动作：哪怕未来你想把磁带主题整体换成出版物小册子皮肤，MDX 正文、搜索索引与路由代码都不需要改一行。</MarginNote>
+
+它严格划分为三层语义映射：
+
+1. **纸面与墨阶层（Surface & Ink）**：`--bg-canvas`、`--bg-surface`、`--ink-primary`、`--ink-muted`；
+2. **通道与信号层（Channel & Signal）**：`--accent`、`--side-a`、`--side-b`、`--signal-rec`、`--signal-sound`；
+3. **硬件部件层（Hardware Tokens）**：`--key-face`、`--key-shadow`、`--cassette-shell-a`、`--jcard-paper`。
+
+## 结合 Tailwind v4 `@theme inline` 暴露语义类
+
+Tailwind CSS v4 原生支持通过 `@theme inline` 把运行时 CSS 变量直接映射为工具类：
+
+```css
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+@import "./tokens.css";
+
+@theme inline {
+  --color-canvas: var(--bg-canvas);
+  --color-surface: var(--bg-surface);
+  --color-ink: var(--ink-primary);
+  --color-hairline: var(--border-hairline);
+  --color-accent: var(--accent);
+  --color-rec: var(--signal-rec);
+  --color-sound: var(--signal-sound);
+}
+```
+
+写组件时只需使用 `bg-canvas`、`border-hairline`、`text-ink`、`bg-accent`。浏览器渲染时它们自动解析为当前的 CSS 变量，切换 `.dark` 类不需要重新编译任何 CSS，零闪烁实时生效。
+
+<TokenPreviewLab />
+
+你可以直接在上面点击切换浅色 / 暗色双主题，也可以按下 `⌘K` 打开命令面板实时对比两套涂装。
+
+<Callout type="tip" title="给未来迭代留好逃生舱">
+当你想调整某个颜色的饱和度或微调纸面温度时，完全不用打开任何 <code>.astro</code> 文件——打开 <code>src/styles/tokens.css</code> 修改对应变量即可全站联动更新。
+</Callout>

@@ -1,0 +1,1984 @@
+---
+import { SITE } from '@/config/site';
+import { TELEMETRY, buildExposureGrid, type ExposureCalendar } from '@/data/telemetry';
+
+export interface IslandSelectedPreview {
+  code: string;
+  title: string;
+  summary: string;
+  meta: string;
+  url: string;
+  kind?: string;
+}
+
+export interface IslandEssayPreview {
+  code: string;
+  title: string;
+  summary?: string;
+  meta: string;
+  url: string;
+}
+
+export interface IslandDailyPreview {
+  logId: string;
+  title: string;
+  date: string;
+  mood: string;
+}
+
+export interface IslandLabPreview {
+  code: string;
+  title: string;
+  summary: string;
+  meta: string;
+  url: string;
+}
+
+export interface IslandProjectPreview {
+  vol: string;
+  title: string;
+  tagline: string;
+  status: string;
+  url?: string;
+}
+
+interface Props {
+  selectedCount: number;
+  selectedPreview: IslandSelectedPreview;
+  selectedFrames?: IslandSelectedPreview[];
+  essayCount: number;
+  latestEssays: IslandEssayPreview[];
+  dailyPreview: IslandDailyPreview;
+  labPreviews?: IslandLabPreview[];
+  projectPreview: IslandProjectPreview;
+  projectPreviews?: IslandProjectPreview[];
+  calendar: ExposureCalendar;
+  uptimeDays: number;
+}
+
+const {
+  selectedCount,
+  selectedPreview,
+  selectedFrames = [],
+  essayCount,
+  latestEssays,
+  dailyPreview,
+  labPreviews = [],
+  projectPreview,
+  projectPreviews = [],
+  calendar,
+  uptimeDays,
+} = Astro.props;
+const exposureStats = calendar.stats;
+
+const normalizedFrames = (selectedFrames.length > 0 ? selectedFrames : [selectedPreview]).slice(0, 12);
+const normalizedLabs = labPreviews.slice(0, 3);
+const normalizedProjects = (projectPreviews.length > 0 ? projectPreviews : [projectPreview]).slice(0, 3);
+const heroLines = SITE.heroTitle.split('\n').filter(Boolean);
+const heroRssUrl = new URL(SITE.subscribe.rssPath, Astro.site || SITE.url).href;
+
+// Build-time 5x7 circular-dot LED matrix for "AI Agents" inside the Micro-OLED window
+const OLED_GLYPH_MAP: Record<string, string[]> = {
+  A: ['01110', '10001', '10001', '11111', '10001', '10001', '10001'],
+  I: ['111', '010', '010', '010', '010', '010', '111'],
+  g: ['00000', '01111', '10001', '10001', '01111', '00001', '01110'],
+  e: ['00000', '01110', '10001', '11111', '10000', '10001', '01110'],
+  n: ['00000', '10110', '11001', '10001', '10001', '10001', '10001'],
+  t: ['010', '010', '111', '010', '010', '010', '001'],
+  s: ['00000', '01111', '10000', '01110', '00001', '00001', '11110'],
+};
+const OLED_WORD_SPEC: Array<{ ch: string; gap: number }> = [
+  { ch: 'A', gap: 1 },
+  { ch: 'I', gap: 3 },
+  { ch: 'A', gap: 1 },
+  { ch: 'g', gap: 1 },
+  { ch: 'e', gap: 1 },
+  { ch: 'n', gap: 1 },
+  { ch: 't', gap: 1 },
+  { ch: 's', gap: 0 },
+];
+let oledCursorX = 0;
+const oledGlyphs = OLED_WORD_SPEC.map(({ ch, gap }, idx) => {
+  const rows = OLED_GLYPH_MAP[ch] ?? [];
+  const width = rows[0]?.length ?? 0;
+  const litDots: Array<{ cx: number; cy: number }> = [];
+  const offDots: Array<{ cx: number; cy: number }> = [];
+  for (let r = 0; r < rows.length; r += 1) {
+    const row = rows[r];
+    for (let c = 0; c < row.length; c += 1) {
+      const pt = { cx: oledCursorX + c + 0.5, cy: r + 0.5 };
+      if (row[c] === '1') litDots.push(pt);
+      else offDots.push(pt);
+    }
+  }
+  oledCursorX += width + gap;
+  return { idx, litDots, offDots };
+});
+const oledViewBoxWidth = oledCursorX;
+
+let githubHandle = '';
+try {
+  const rawGithub = SITE.author.github?.trim() ?? '';
+  if (rawGithub) {
+    const parsed = rawGithub.startsWith('http')
+      ? new URL(rawGithub)
+      : new URL(`https://github.com/${rawGithub.replace(/^@+/, '')}`);
+    const firstSeg = parsed.pathname.split('/').filter(Boolean)[0] ?? '';
+    githubHandle = firstSeg.replace(/^@+/, '');
+  }
+} catch {
+  githubHandle = '';
+}
+
+const handheldPayload = JSON.stringify({
+  coords: SITE.coords.short,
+  focus: TELEMETRY.nowStatus.focus,
+  selectedCount,
+  selectedCode: selectedPreview.code,
+  selectedTitle: selectedPreview.title,
+  selectedMeta: selectedPreview.meta,
+  selectedSummary: selectedPreview.summary,
+  selectedUrl: selectedPreview.url,
+  frames: normalizedFrames,
+  essayCount,
+  essays: latestEssays.slice(0, 4).map((e) => ({
+    code: e.code,
+    title: e.title,
+    summary: e.summary || '',
+    meta: e.meta,
+    url: e.url,
+  })),
+  dailyCode: dailyPreview.logId,
+  dailyDate: dailyPreview.date.slice(5),
+  dailyFullDate: dailyPreview.date,
+  dailyMood: dailyPreview.mood,
+  dailyTitle: dailyPreview.title,
+  labs: normalizedLabs,
+  projectVol: projectPreview.vol,
+  projectStatus: projectPreview.status,
+  projectTitle: projectPreview.title,
+  projects: normalizedProjects,
+  exposure: {
+    ...exposureStats,
+    uptimeDays,
+    languages: TELEMETRY.activity.languages.map((l) => ({ name: l.name, pct: l.pct })),
+    monthlyActivity: calendar.months.map((month) => month.events),
+    recentWeeks: buildExposureGrid(calendar).slice(-24),
+    githubHandle,
+  },
+});
+---
+
+<div
+  id="island-console-hub"
+  data-active-ch="0"
+  data-hh-payload={handheldPayload}
+  class="island-hub-stage"
+>
+  <!-- Ambient Kinetic Studio Backdrop -->
+  <div class="island-ambient-stage" aria-hidden="true">
+    <div class="island-grid-wash"></div>
+    <canvas data-ambient-canvas="hub" class="island-ambient-canvas" aria-hidden="true"></canvas>
+    <div class="island-sheen-a"></div>
+    <div class="island-sheen-b"></div>
+    <div class="island-pointer-glow"></div>
+  </div>
+
+  <!-- Asymmetric Split Hero: Narrative & Subscribe CTA (Left) + Interactive CNC Handheld (Right) -->
+  <div class="hero-split-grid relative z-10">
+    <!-- Left Column: Human Narrative & Primary Subscribe Actions -->
+    <div class="hero-copy-col plot-item" style="--plot-i: 0;">
+      <div class="hero-rec-pill">
+        <span class="island-live-dot" aria-hidden="true"></span>
+        <span>AI &amp; DATA · LIVE ARCHIVE</span>
+      </div>
+
+      <h1 class="hero-headline">
+        {
+          heroLines.map((line, i) => {
+            const isLast = i === heroLines.length - 1;
+            const hasDot = isLast && line.endsWith('.');
+            return (
+              <>
+                {hasDot ? (
+                  <>
+                    {line.slice(0, -1)}
+                    <span class="hero-headline-dot">.</span>
+                  </>
+                ) : (
+                  line
+                )}
+                {!isLast && <br />}
+              </>
+            );
+          })
+        }
+      </h1>
+
+      <div
+        class="hero-dot-bio"
+        data-hero-dot-bio
+        data-l1-a={SITE.heroTerminal.line1Prefix}
+        data-l1-name={SITE.heroTerminal.line1Name}
+        data-l1-b={SITE.heroTerminal.line1Suffix}
+        data-l2-a={SITE.heroTerminal.line2Prefix}
+        data-l2-spark={SITE.heroTerminal.line2Keyword}
+        data-l2-b={SITE.heroTerminal.line2Middle}
+        data-l2-tail={SITE.heroTerminal.line2TailWord}
+      >
+        <p class="sr-only">{SITE.heroSubtitle}</p>
+        {/* Hidden sizer locks exact 2-line geometry from frame 0 (CLS = 0) */}
+        <div class="hero-dot-sizer" aria-hidden="true">
+          <div class="hero-dot-line hero-dot-line--primary">
+            <span>{SITE.heroTerminal.line1Prefix}</span><span class="hero-dot-name is-accent">{SITE.heroTerminal.line1Name}</span><span>{SITE.heroTerminal.line1Suffix}</span>
+          </div>
+          <div class="hero-dot-line hero-dot-line--secondary">
+            <span>{SITE.heroTerminal.line2Prefix}</span><span class="hero-dot-spark is-accent">{SITE.heroTerminal.line2Keyword}</span><span>{SITE.heroTerminal.line2Middle}</span><span class="hero-dot-tail"><span>{SITE.heroTerminal.line2TailWord}</span><span class="hero-ai-pill is-on"><span class="hero-ai-star is-on"><svg width="11" height="11" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0.5C8.5 5 11 7.5 15.5 8C11 8.5 8.5 11 8 15.5C7.5 11 5 8.5 0.5 8C5 7.5 7.5 5 8 0.5Z" /></svg></span><svg class="hero-ai-led-svg" width="82" height="13" viewBox={`0 0 ${oledViewBoxWidth} 7`} aria-hidden="true"></svg></span><span class="hero-dot-caret hero-dot-caret--ai is-on" aria-hidden="true"></span></span>
+          </div>
+        </div>
+
+        {/* Live layer: SSR renders full final state for no-JS & reduced motion */}
+        <div class="hero-dot-live" aria-hidden="true">
+          <div class="hero-dot-line hero-dot-line--primary">
+            <span data-dot-l1-a>{SITE.heroTerminal.line1Prefix}</span><span class="hero-dot-name is-accent" data-dot-l1-name>{SITE.heroTerminal.line1Name}</span><span data-dot-l1-b>{SITE.heroTerminal.line1Suffix}</span><span class="hero-dot-caret" data-dot-caret-1 hidden></span>
+          </div>
+          <div class="hero-dot-line hero-dot-line--secondary">
+            <span data-dot-l2-a>{SITE.heroTerminal.line2Prefix}</span><span class="hero-dot-spark is-accent" data-dot-l2-spark>{SITE.heroTerminal.line2Keyword}</span><span data-dot-l2-b>{SITE.heroTerminal.line2Middle}</span><span class="hero-dot-caret" data-dot-caret-2 hidden></span><span class="hero-dot-tail"><span data-dot-l2-tail>{SITE.heroTerminal.line2TailWord}</span><button type="button" class="hero-ai-pill is-on" data-dot-pill tabindex="-1" title="点击重播终端打字与点阵点亮"><span class="hero-ai-star is-on" data-dot-star><svg width="11" height="11" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0.5C8.5 5 11 7.5 15.5 8C11 8.5 8.5 11 8 15.5C7.5 11 5 8.5 0.5 8C5 7.5 7.5 5 8 0.5Z" /></svg></span><svg class="hero-ai-led-svg" width="82" height="13" viewBox={`0 0 ${oledViewBoxWidth} 7`} aria-hidden="true">{oledGlyphs.map((g) => (<g data-oled-glyph={g.idx}>{g.offDots.map((d) => (<circle class="hero-ai-dot-bg" cx={d.cx} cy={d.cy} r="0.42" />))}{g.litDots.map((d) => (<circle class="hero-ai-dot is-lit" cx={d.cx} cy={d.cy} r="0.42" />))}</g>))}</svg></button><span class="hero-dot-caret hero-dot-caret--ai is-on" data-dot-caret-end aria-hidden="true"></span></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="hero-cta-row">
+        <a href="/subscribe" class="ui-btn ui-btn--primary">
+          <span aria-hidden="true">▶</span>
+          <span>订阅更新</span>
+        </a>
+        <button
+          type="button"
+          data-hero-copy-rss
+          data-rss-url={heroRssUrl}
+          data-rss-path={SITE.subscribe.rssPath}
+          class="ui-btn"
+        >
+          <span data-hero-copy-rss-label>复制 RSS</span>
+        </button>
+        <button type="button" data-hub-scroll-down class="ui-btn ui-btn--ghost">
+          <span>先读精选</span>
+          <span aria-hidden="true">↓</span>
+        </button>
+      </div>
+
+      <div class="hero-meta-strip">
+        <span>{essayCount} 篇长文</span>
+        <span class="text-faint" aria-hidden="true">·</span>
+        <span>{selectedCount} 帧精选</span>
+        <span class="hidden sm:inline text-faint" aria-hidden="true">·</span>
+        <span class="hidden sm:inline">按 ⌘K 搜索或唤出 TP-7</span>
+      </div>
+    </div>
+
+    <!-- Right Column: Flagship CNC Handheld Terminal (0° Power-On + Subtle Drag) -->
+    <div class="hero-device-col">
+      <div
+        data-island-stage
+        data-hero-tilt-stage
+        class="hero-device-stage island-artifact-stage"
+        title="十字键屏内导航 · 飞轮控制磁带播放与进度 · 橙键 ENT 确认 · 银键 BACK 返回 · >_ TERM 终端 · APP 屏内菜单 · 拖拽机身空白处把玩角度"
+      >
+        <div class="island-artifact-glow" aria-hidden="true"></div>
+        <div class="island-artifact-shadow" aria-hidden="true"></div>
+
+        <div
+          class="handheld-chassis"
+          data-hh-chassis
+          data-hh-engaged="false"
+          tabindex="0"
+          role="region"
+          aria-label="Liz Folio 掌机交互控制台（方向键导航，Enter 确认，Escape 返回，T 打开终端，M 打开应用菜单）"
+        >
+          <span class="island-core-bracket island-core-bracket--tl" aria-hidden="true"></span>
+          <span class="island-core-bracket island-core-bracket--tr" aria-hidden="true"></span>
+          <span class="island-core-bracket island-core-bracket--bl" aria-hidden="true"></span>
+          <span class="island-core-bracket island-core-bracket--br" aria-hidden="true"></span>
+          <div class="hh-body-edge" aria-hidden="true">
+            {Array.from({ length: 16 }, (_, i) => (
+              <span style={`--i:${i + 1}`} />
+            ))}
+          </div>
+          <img
+            src="/assets/island/handheld-light.webp"
+            alt="Liz Folio CNC 极简开发者掌机"
+            class="island-artifact-img island-artifact-img--handheld hh-skin-light"
+            width="760"
+            height="1200"
+            decoding="async"
+            fetchpriority="high"
+            draggable="false"
+          />
+          <img
+            src="/assets/island/handheld-dark.webp"
+            alt="Liz Folio CNC 907X 哑光黑掌机"
+            class="island-artifact-img island-artifact-img--handheld hh-skin-dark"
+            width="760"
+            height="1200"
+            decoding="async"
+            draggable="false"
+          />
+          <div class="hh-body-sheen" aria-hidden="true"></div>
+
+          <!-- Rotatable Brushed Aluminum / Gunmetal TP-7 Mini Motorized Tape Reel -->
+          <div
+            role="slider"
+            tabindex="0"
+            data-hh-jog
+            data-playing="false"
+            data-hh-osd="REEL · 单击播放/暂停 · 旋转搓带调进度"
+            aria-label="电动磁带飞轮 REEL：单击播放或暂停，拖拽或滚轮调节音轨进度"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            aria-valuenow="0"
+            class="hh-jog-dial"
+          >
+            <span data-hh-jog-rotor class="hh-jog-rotor">
+              <img
+                src="/assets/island/handheld-jog.webp"
+                alt=""
+                class="hh-jog-img hh-skin-light"
+                width="156"
+                height="156"
+                decoding="async"
+                draggable="false"
+              />
+              <img
+                src="/assets/island/handheld-jog-dark.webp"
+                alt=""
+                class="hh-jog-img hh-skin-dark"
+                width="156"
+                height="156"
+                decoding="async"
+                draggable="false"
+              />
+            </span>
+          </div>
+
+          <!-- Embedded LIZ·OS v3.0 Hardware OLED Display -->
+          <div
+            class="hh-screen lizos-screen"
+            data-hh-screen
+            data-hh-mode="home"
+            data-playing="false"
+            data-gh-active="false"
+            data-scanlines="on"
+          >
+            <div class="hh-crt-wake" aria-hidden="true"></div>
+            <div class="hh-lcd-scanlines" data-hh-scanlines aria-hidden="true"></div>
+            <div class="lizos-glass-sheen" aria-hidden="true"></div>
+
+            <!-- Frameless Top Status Bar (~20px) -->
+            <div class="lizos-statusbar">
+              <span class="inline-flex items-center gap-1.5 text-[#F3F5F8] font-semibold shrink-0">
+                <span class="hh-status-dot" aria-hidden="true"></span>
+                <span>Liz Folio</span>
+              </span>
+              <span class="lizos-app-pill" data-hh-mode-label data-lizos-mode-label data-lizos-mode>MAIN</span>
+              <span class="inline-flex items-center gap-1.5 shrink-0">
+                <span
+                  class="lizos-gh-badge"
+                  data-lizos-daemon-gh
+                  data-active="false"
+                  aria-hidden="true"
+                >
+                  <span class="lizos-gh-dot" aria-hidden="true"></span>
+                  <span>GH</span>
+                </span>
+                <span class="lizos-eq" aria-hidden="true">
+                  <span class="lizos-eq-bar"></span>
+                  <span class="lizos-eq-bar"></span>
+                  <span class="lizos-eq-bar"></span>
+                </span>
+                <span data-lizos-clock class="tabular-nums text-[#8E99A8]">--:--</span>
+                <button
+                  type="button"
+                  class="lizos-zoom-btn"
+                  data-hh-zoom-toggle
+                  aria-label="放大掌机屏幕"
+                  aria-expanded="false"
+                  title="放大屏幕 (ESC 退出)"
+                >
+                  <svg
+                    class="lizos-zoom-icon lizos-zoom-icon--expand"
+                    width="10"
+                    height="10"
+                    viewBox="0 0 12 12"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.35"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M7.5 1.5h3v3M10.5 1.5L6.8 5.2M4.5 10.5h-3v-3M1.5 10.5l3.7-3.7" />
+                  </svg>
+                  <svg
+                    class="lizos-zoom-icon lizos-zoom-icon--collapse"
+                    width="10"
+                    height="10"
+                    viewBox="0 0 12 12"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.35"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M10.5 4.5h-3v-3M7.5 4.5l3.2-3.2M1.5 7.5h3v3M4.5 7.5L1.3 10.7" />
+                  </svg>
+                </button>
+              </span>
+            </div>
+
+            <!-- Open OLED Viewport + 6-App Switcher Drawer + Wake Loader -->
+            <div class="lizos-viewport" data-lizos-viewport>
+              <div class="lizos-app-menu" data-lizos-app-menu data-open="false" aria-hidden="true" inert>
+                <div class="flex items-center justify-between text-[8.5px] tracking-[0.1em] text-[#8E99A8] pb-1 border-b border-[#1E222B]">
+                  <span>Liz Folio // APPS</span>
+                  <button type="button" class="text-[#E05320] cursor-pointer" data-app-home>HOME</button>
+                </div>
+                <div class="space-y-0.5 flex-1 min-h-0 flex flex-col justify-center" data-lizos-app-list></div>
+                <div class="flex items-center justify-between text-[8px] tracking-[0.08em] text-[#525B69] pt-1 border-t border-[#1E222B]">
+                  <span>↑↓ MOVE</span>
+                  <span>● ENT LAUNCH · ↩ CLOSE</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Floating Top Toast Pill & Bottom-Center Auto-Fading OSD Micro-Pill -->
+            <div class="lizos-toast-pill" data-lizos-toast data-active="false" data-tone="info" aria-live="polite"></div>
+            <div class="lizos-osd-pill" data-lizos-dock-osd data-active="false" aria-live="polite"></div>
+            <div class="lizos-boot" data-lizos-boot hidden aria-hidden="true"></div>
+          </div>
+          <div class="hh-screen-bay-placeholder" data-hh-screen-placeholder hidden aria-hidden="true">
+            <span class="font-mono text-[9px] tracking-[0.14em] text-[#6d7684]">DISPLAY MAGNIFIED</span>
+          </div>
+
+          <!-- Micro-Etched CNC Chassis Legends -->
+          <span class="hh-legend hh-legend--dpad" data-hh-legend="nav" aria-hidden="true">NAV</span>
+          <span class="hh-legend hh-legend--jog" data-hh-legend="jog" aria-hidden="true">REEL</span>
+          <span class="hh-legend hh-legend--silver" data-hh-legend="return" aria-hidden="true">BACK</span>
+          <span class="hh-legend hh-legend--orange" data-hh-legend="exec" aria-hidden="true">ENT</span>
+          <span class="hh-legend hh-legend--pill" data-hh-legend="focus-term" aria-hidden="true">TERM</span>
+          <span class="hh-legend hh-legend--disc" data-hh-legend="menu" aria-hidden="true">APP</span>
+
+          <!-- Physical Control Hit-Zones -->
+          <button
+            type="button"
+            class="hh-key hh-key--dpad"
+            style="left:24.54%;top:59.8%;"
+            data-hh-btn="up"
+            data-hh-group="nav"
+            data-hh-osd="NAV ↑ · 向上移动选项 / 历史命令"
+            aria-label="向上移动选项"
+          ></button>
+          <button
+            type="button"
+            class="hh-key hh-key--dpad"
+            style="left:24.54%;top:70.9%;"
+            data-hh-btn="down"
+            data-hh-group="nav"
+            data-hh-osd="NAV ↓ · 向下移动选项 / 历史命令"
+            aria-label="向下移动选项"
+          ></button>
+          <button
+            type="button"
+            class="hh-key hh-key--dpad"
+            style="left:15.8%;top:65.38%;"
+            data-hh-btn="left"
+            data-hh-group="nav"
+            data-hh-osd="NAV ← · 返回上一子菜单 / 上一级"
+            aria-label="返回上一子菜单"
+          ></button>
+          <button
+            type="button"
+            class="hh-key hh-key--dpad"
+            style="left:33.2%;top:65.38%;"
+            data-hh-btn="right"
+            data-hh-group="nav"
+            data-hh-osd="NAV → · 进入下一子菜单 / 详情"
+            aria-label="进入下一子菜单"
+          ></button>
+
+          <button
+            type="button"
+            class="hh-key hh-key--silver"
+            style="left:69.61%;top:68.58%;"
+            data-hh-btn="return"
+            data-hh-group="return"
+            data-hh-osd="BACK · 逐级返回上一级 (直达 HOME)"
+            aria-label="逐级返回上一级"
+          ></button>
+          <button
+            type="button"
+            class="hh-key hh-key--orange-main"
+            style="left:81.32%;top:60.67%;"
+            data-hh-btn="exec"
+            data-hh-group="exec"
+            data-hh-osd="ENT · 确认进入 / 打开当前目标"
+            aria-label="确认执行当前项"
+          ></button>
+
+          <button
+            type="button"
+            class="hh-key hh-key--pill"
+            style="left:86.18%;top:83.08%;"
+            data-hh-btn="focus-term"
+            data-hh-group="focus-term"
+            data-hh-osd="TERM · 一键进入或退出 CLI 命令行"
+            aria-label="切换终端视图"
+          ></button>
+          <button
+            type="button"
+            class="hh-key hh-key--disc"
+            style="left:86.3%;top:90.79%;"
+            data-hh-btn="menu"
+            data-hh-group="menu"
+            data-hh-osd="APP · 打开 Liz Folio 屏内应用菜单"
+            aria-label="打开屏内应用菜单"
+          ></button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Non-Fullscreen Handheld OLED Magnifier Overlay (reparented live screen, ESC to exit) -->
+  <div
+    id="hh-screen-zoom-modal"
+    class="hh-zoom-backdrop"
+    data-open="false"
+    hidden
+    role="dialog"
+    aria-modal="true"
+    aria-label="Liz Folio 掌机放大屏幕"
+  >
+    <div class="hh-zoom-shell" tabindex="-1" data-hh-zoom-shell>
+      <div class="hh-zoom-bar">
+        <span class="inline-flex items-center gap-2 min-w-0 font-mono text-[10px] tracking-[0.12em] text-[#c7d0dc]">
+          <span class="hh-status-dot shrink-0" aria-hidden="true"></span>
+          <span class="truncate">Liz Folio // DISPLAY MAGNIFIER</span>
+        </span>
+        <div class="flex items-center gap-2 shrink-0">
+          <span class="hh-zoom-scale-badge" data-hh-zoom-scale>2.0×</span>
+          <button
+            type="button"
+            class="hh-zoom-close-btn"
+            data-hh-zoom-close
+            aria-label="退出放大屏幕 (ESC)"
+          >
+            <span>ESC 退出</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="hh-zoom-stage">
+        <div class="hh-zoom-mount" data-hh-zoom-mount></div>
+      </div>
+
+      <div class="hh-zoom-controls">
+        <div class="hh-zoom-ctrl-group" role="group" aria-label="方向控制">
+          <button type="button" class="hh-zoom-btn" data-zoom-btn="left" aria-label="向左">←</button>
+          <button type="button" class="hh-zoom-btn" data-zoom-btn="up" aria-label="向上">↑</button>
+          <button type="button" class="hh-zoom-btn" data-zoom-btn="down" aria-label="向下">↓</button>
+          <button type="button" class="hh-zoom-btn" data-zoom-btn="right" aria-label="向右">→</button>
+        </div>
+
+        <span class="hidden sm:inline font-mono text-[9.5px] tracking-[0.08em] text-[#6d7684] select-none">
+          方向键 · ENTER · ESC 退出
+        </span>
+
+        <div class="hh-zoom-ctrl-group" role="group" aria-label="快捷功能键">
+          <button type="button" class="hh-zoom-btn" data-zoom-btn="return" aria-label="返回">BACK</button>
+          <button type="button" class="hh-zoom-btn hh-zoom-btn--accent" data-zoom-btn="exec" aria-label="确认">
+            <span class="w-1.5 h-1.5 rounded-full bg-[#e05320]" aria-hidden="true"></span>
+            <span>ENT</span>
+          </button>
+          <button type="button" class="hh-zoom-btn" data-zoom-btn="focus-term" aria-label="终端">TERM</button>
+          <button type="button" class="hh-zoom-btn" data-zoom-btn="menu" aria-label="应用菜单">APP</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  import { navigate } from 'astro:transitions/client';
+  import { emitAmbientPulse, mountAmbientBackdrop } from '@/lib/ambient-canvas';
+  import { createHomeApp } from '@/lib/lizos/apps/home';
+  import { createLizOsEngine } from '@/lib/lizos/engine';
+  import type { HandheldPayload } from '@/lib/lizos/types';
+  import { prefersReducedMotion, Spring1D } from '@/lib/motion';
+  import { copyTextToClipboard } from '@/lib/prose';
+  import { playSound } from '@/lib/sound';
+  import { getTapePlayer, type TapePlayerState } from '@/lib/tape-player';
+
+  const appLoaders = {
+    archive: () => import('@/lib/lizos/apps/archive').then((m) => m.createArchiveApp),
+    stats: () => import('@/lib/lizos/apps/stats').then((m) => m.createStatsApp),
+    term: () => import('@/lib/lizos/apps/term').then((m) => m.createTermApp),
+    pet: () => import('@/lib/lizos/apps/pet').then((m) => m.createPetApp),
+    arcade: () => import('@/lib/lizos/apps/arcade').then((m) => m.createArcadeApp),
+    sys: () => import('@/lib/lizos/apps/sys').then((m) => m.createSysApp),
+  };
+
+  let hubCleanup: (() => void) | null = null;
+  let lastHubEl: HTMLElement | null = null;
+
+  function initIslandConsoleHub() {
+    const hub = document.getElementById('island-console-hub');
+    if (!hub || hub === lastHubEl) return;
+
+    const hhScreen = hub.querySelector<HTMLElement>('[data-hh-screen]');
+    const lizosViewportEl = hub.querySelector<HTMLElement>('[data-lizos-viewport]');
+    if (!hhScreen || !lizosViewportEl) return;
+
+    hubCleanup?.();
+    lastHubEl = hub;
+
+    const ac = new AbortController();
+    const { signal } = ac;
+
+    let payload: HandheldPayload | null = null;
+    try {
+      if (hub.dataset.hhPayload) {
+        payload = JSON.parse(hub.dataset.hhPayload) as HandheldPayload;
+      }
+    } catch {}
+
+    const ambientCanvas = hub.querySelector<HTMLCanvasElement>('[data-ambient-canvas="hub"]');
+    const tiltStage = hub.querySelector<HTMLElement>('[data-hero-tilt-stage]');
+    const hhChassis = hub.querySelector<HTMLElement>('[data-hh-chassis]');
+    const scanlinesEl = hub.querySelector<HTMLElement>('[data-hh-scanlines]');
+    const hhModeLabel = hub.querySelector<HTMLElement>('[data-lizos-mode]');
+    const lizosDaemonGhEl = hub.querySelector<HTMLElement>('[data-lizos-daemon-gh]');
+    const lizosBootEl = hub.querySelector<HTMLElement>('[data-lizos-boot]');
+    const lizosClockEl = hub.querySelector<HTMLElement>('[data-lizos-clock]');
+    const lizosAppMenuEl = hub.querySelector<HTMLElement>('[data-lizos-app-menu]');
+    const lizosToastEl = hub.querySelector<HTMLElement>('[data-lizos-toast]');
+    const lizosDockOsdEl = hub.querySelector<HTMLElement>('[data-lizos-dock-osd]');
+    const hhKeys = [...hub.querySelectorAll<HTMLButtonElement>('[data-hh-btn]')];
+    const hhJog = hub.querySelector<HTMLElement>('[data-hh-jog]');
+    const hhJogRotor = hub.querySelector<HTMLElement>('[data-hh-jog-rotor]');
+    const hhScreenPlaceholder = hub.querySelector<HTMLElement>('[data-hh-screen-placeholder]');
+    const zoomToggleBtn = hub.querySelector<HTMLButtonElement>('[data-hh-zoom-toggle]');
+    const zoomModal = hub.querySelector<HTMLElement>('#hh-screen-zoom-modal');
+    const zoomShell = zoomModal?.querySelector<HTMLElement>('[data-hh-zoom-shell]') ?? null;
+    const zoomMount = zoomModal?.querySelector<HTMLElement>('[data-hh-zoom-mount]') ?? null;
+    const zoomScaleEl = zoomModal?.querySelector<HTMLElement>('[data-hh-zoom-scale]') ?? null;
+    const zoomCloseBtn = zoomModal?.querySelector<HTMLButtonElement>('[data-hh-zoom-close]') ?? null;
+    const zoomBtns = zoomModal
+      ? [...zoomModal.querySelectorAll<HTMLButtonElement>('[data-zoom-btn]')]
+      : [];
+
+    if (zoomModal && zoomModal.parentElement !== document.body) {
+      document.body.appendChild(zoomModal);
+    }
+
+    const unmountAmbient = ambientCanvas
+      ? mountAmbientBackdrop(ambientCanvas, { variant: 'hub', pointerTarget: hub })
+      : () => {};
+
+    const tape = getTapePlayer();
+    let legendPulseTimer: number | null = null;
+    let crtWakeTimer: number | null = null;
+    let powerOnTimer: number | null = null;
+    let copyRssTimer: number | null = null;
+    let hoverLightRaf = 0;
+
+    let appMenuObserver: MutationObserver | null = null;
+    const syncAppMenuInert = () => {
+      if (!lizosAppMenuEl) return;
+      lizosAppMenuEl.inert = lizosAppMenuEl.dataset.open !== 'true';
+    };
+    if (lizosAppMenuEl) {
+      syncAppMenuInert();
+      if (typeof MutationObserver !== 'undefined') {
+        appMenuObserver = new MutationObserver(syncAppMenuInert);
+        appMenuObserver.observe(lizosAppMenuEl, { attributes: true, attributeFilter: ['data-open'] });
+      }
+    }
+
+    if (hhChassis) {
+      hhChassis.addEventListener(
+        'focusin',
+        () => {
+          hhChassis.dataset.hhEngaged = 'true';
+        },
+        { signal }
+      );
+      hhChassis.addEventListener(
+        'focusout',
+        (e) => {
+          const next = e.relatedTarget;
+          if (!(next instanceof Node && hhChassis.contains(next))) {
+            hhChassis.dataset.hhEngaged = 'false';
+          }
+        },
+        { signal }
+      );
+    }
+
+    // 0° hardware power-on orchestration + ~420ms CRT OLED wake on repeat hero mounts
+    // (skip CRT wake on first visit when lizos-boot-overlay covers the screen)
+    let lizOsBootPlayed = false;
+    try {
+      lizOsBootPlayed = window.sessionStorage.getItem('lizos-boot-played') === '1';
+    } catch {}
+    if (!prefersReducedMotion()) {
+      if (hhChassis) {
+        hhChassis.dataset.hhPoweron = 'on';
+        powerOnTimer = window.setTimeout(() => {
+          powerOnTimer = null;
+          if (!signal.aborted && hhChassis) {
+            delete hhChassis.dataset.hhPoweron;
+          }
+        }, 900);
+      }
+      if (lizOsBootPlayed) {
+        hhScreen.dataset.crtWake = 'on';
+        crtWakeTimer = window.setTimeout(() => {
+          crtWakeTimer = null;
+          if (!signal.aborted) {
+            delete hhScreen.dataset.crtWake;
+          }
+        }, 460);
+      }
+    }
+
+    // Heavy desktop-instrument physics: stationary on hover, key-press dip, lift-on-drag
+    const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
+    const isCoarse = Boolean(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+    let rxSpring: Spring1D | null = null;
+    let rySpring: Spring1D | null = null;
+    let tzSpring: Spring1D | null = null;
+    let hoverLightX = 0;
+    let dragPointer: number | null = null;
+    let dragActive = false;
+
+    if (tiltStage && hhChassis && !prefersReducedMotion()) {
+      const writePose = () => {
+        const rx = rxSpring?.getValue() ?? 0;
+        const ry = rySpring?.getValue() ?? 0;
+        const tz = tzSpring?.getValue() ?? 0;
+        const rxN = clamp(rx / 28, -1, 1);
+        const ryN = clamp(ry / 28, -1, 1);
+        const liftN = clamp(tz / 22, -0.2, 1);
+        const liftPos = Math.max(0, liftN);
+        const mag = Math.max(Math.abs(rxN), Math.abs(ryN), liftPos);
+        const sheenX = clamp(hoverLightX * 0.32 + ryN, -1, 1);
+        const sheenO = Math.max(mag, Math.abs(hoverLightX) * 0.35);
+
+        hhChassis.style.setProperty('--hh-rx', `${rx.toFixed(3)}deg`);
+        hhChassis.style.setProperty('--hh-ry', `${ry.toFixed(3)}deg`);
+        hhChassis.style.setProperty('--hh-tz', `${tz.toFixed(2)}px`);
+        hhChassis.style.setProperty('--hh-rx-n', rxN.toFixed(4));
+        hhChassis.style.setProperty('--hh-ry-n', ryN.toFixed(4));
+        hhChassis.style.setProperty('--hh-tilt-mag', mag.toFixed(4));
+        hhChassis.style.setProperty('--hh-sheen-x', sheenX.toFixed(4));
+        hhChassis.style.setProperty('--hh-sheen-o', sheenO.toFixed(4));
+
+        tiltStage.style.setProperty('--hh-shadow-x', `${(6 - ryN * 16).toFixed(2)}px`);
+        tiltStage.style.setProperty('--hh-shadow-y', `${(liftPos * 10).toFixed(2)}px`);
+        tiltStage.style.setProperty('--hh-shadow-sx', (1 + liftPos * 0.14 - Math.abs(ryN) * 0.05).toFixed(4));
+        tiltStage.style.setProperty('--hh-shadow-sy', (1 + liftPos * 0.22).toFixed(4));
+        tiltStage.style.setProperty('--hh-shadow-o', clamp(1 - liftPos * 0.34 - Math.abs(rxN) * 0.14, 0.45, 1).toFixed(4));
+        tiltStage.style.setProperty('--hh-lift-n', liftPos.toFixed(4));
+      };
+
+      const angleOpts = {
+        value: 0,
+        stiffness: 150,
+        damping: 26,
+        mass: 1.35,
+        precision: 0.01,
+        onUpdate: writePose,
+      };
+      rxSpring = new Spring1D(angleOpts);
+      rySpring = new Spring1D(angleOpts);
+      tzSpring = new Spring1D({
+        value: 0,
+        stiffness: 160,
+        damping: 25,
+        mass: 1.3,
+        precision: 0.02,
+        onUpdate: writePose,
+      });
+
+      // Expose read-only state hook on the stage for inspection/QA without leaking globals
+      (tiltStage as HTMLElement & { __hhPoseMoving?: () => boolean }).__hhPoseMoving = () =>
+        Boolean(rxSpring?.isMoving() || rySpring?.isMoving() || tzSpring?.isMoving());
+
+      // Keep handheld squarely seated at 0° on entrance (no card-flip rotation)
+      writePose();
+
+      let dragStartX = 0;
+      let dragStartY = 0;
+      let samples: Array<{ t: number; rx: number; ry: number }> = [];
+
+      const recordSample = (t: number, rx: number, ry: number) => {
+        samples.push({ t, rx, ry });
+        const cutoff = t - 80;
+        while (samples.length > 2 && samples[0].t < cutoff) {
+          samples.shift();
+        }
+      };
+
+      const getReleaseVelocity = () => {
+        if (samples.length < 2) return { vx: 0, vy: 0 };
+        const first = samples[0];
+        const last = samples[samples.length - 1];
+        const dt = (last.t - first.t) / 1000;
+        if (dt <= 0.005) return { vx: 0, vy: 0 };
+        return {
+          vx: (last.rx - first.rx) / dt,
+          vy: (last.ry - first.ry) / dt,
+        };
+      };
+
+      // Hover light sheen only (fine pointers only) — body stays solidly planted on the desk
+      if (!isCoarse) {
+        let pendingLightX = 0;
+        const flushHoverLight = () => {
+          hoverLightRaf = 0;
+          hoverLightX = pendingLightX;
+          writePose();
+        };
+
+        tiltStage.addEventListener(
+          'pointermove',
+          (e) => {
+            if (dragPointer !== null) return;
+            const rect = tiltStage.getBoundingClientRect();
+            if (rect.width <= 0) return;
+            pendingLightX = clamp(((e.clientX - rect.left) / rect.width - 0.5) * 2, -1, 1);
+            if (!hoverLightRaf) hoverLightRaf = window.requestAnimationFrame(flushHoverLight);
+          },
+          { passive: true, signal }
+        );
+
+        tiltStage.addEventListener(
+          'pointerleave',
+          () => {
+            if (dragPointer !== null) return;
+            pendingLightX = 0;
+            if (!hoverLightRaf) hoverLightRaf = window.requestAnimationFrame(flushHoverLight);
+          },
+          { passive: true, signal }
+        );
+      }
+
+      // Physical key-press rubber-foot dip: chassis subtly yields toward the pressed control
+      const pressTargets: HTMLElement[] = [...hhKeys];
+      const settleFromKey = () => {
+        if (dragActive) return;
+        rxSpring?.setTarget(0);
+        rySpring?.setTarget(0);
+        tzSpring?.setTarget(0);
+      };
+
+      pressTargets.forEach((ctrl) => {
+        ctrl.addEventListener(
+          'pointerdown',
+          (e) => {
+            if (e.button !== 0 || dragActive) return;
+            const bodyRect = hhChassis.getBoundingClientRect();
+            const ctrlRect = ctrl.getBoundingClientRect();
+            if (bodyRect.width <= 0 || bodyRect.height <= 0) return;
+            const nx = ((ctrlRect.left + ctrlRect.width / 2 - bodyRect.left) / bodyRect.width - 0.5) * 2;
+            const ny = ((ctrlRect.top + ctrlRect.height / 2 - bodyRect.top) / bodyRect.height - 0.5) * 2;
+            rySpring?.setTarget(clamp(nx * 2.2, -2.4, 2.4));
+            rxSpring?.setTarget(clamp(-ny * 2.0, -2.2, 2.2));
+            tzSpring?.setTarget(-3);
+          },
+          { passive: true, signal }
+        );
+        ctrl.addEventListener('pointerup', settleFromKey, { passive: true, signal });
+        ctrl.addEventListener('pointercancel', settleFromKey, { passive: true, signal });
+        ctrl.addEventListener('pointerleave', settleFromKey, { passive: true, signal });
+      });
+
+      // Drag-to-inspect: lift the body off the desk, turn freely, then set it back down
+      hhChassis.addEventListener(
+        'pointerdown',
+        (e) => {
+          if (e.button !== 0 || dragPointer !== null) return;
+          const target = e.target as Element | null;
+          if (target?.closest('button, [data-hh-jog], [data-hh-screen], a, input')) return;
+          dragPointer = e.pointerId;
+          dragStartX = e.clientX;
+          dragStartY = e.clientY;
+          dragActive = false;
+          samples = [];
+          try {
+            hhChassis.setPointerCapture(e.pointerId);
+          } catch {}
+        },
+        { signal }
+      );
+
+      hhChassis.addEventListener(
+        'pointermove',
+        (e) => {
+          if (e.pointerId !== dragPointer) return;
+          const dx = e.clientX - dragStartX;
+          const dy = e.clientY - dragStartY;
+          if (!dragActive) {
+            if (Math.hypot(dx, dy) < 4) return;
+            dragActive = true;
+            tiltStage.dataset.dragging = 'true';
+            tzSpring?.setTarget(22);
+            recordSample(performance.now(), rxSpring?.getValue() ?? 0, rySpring?.getValue() ?? 0);
+          }
+          const targetRy = clamp(dx * 0.22, -16, 16);
+          const targetRx = isCoarse ? 0 : clamp(-dy * 0.14, -10, 10);
+          rySpring?.setTarget(targetRy);
+          rxSpring?.setTarget(targetRx);
+          recordSample(performance.now(), targetRx, targetRy);
+        },
+        { passive: true, signal }
+      );
+
+      const endDrag = (e: PointerEvent) => {
+        if (e.pointerId !== dragPointer) return;
+        const wasDragging = dragActive;
+        dragPointer = null;
+        dragActive = false;
+        delete tiltStage.dataset.dragging;
+        try {
+          if (hhChassis.hasPointerCapture(e.pointerId)) {
+            hhChassis.releasePointerCapture(e.pointerId);
+          }
+        } catch {}
+        if (!wasDragging) return;
+        const { vx, vy } = getReleaseVelocity();
+        samples = [];
+        tzSpring?.setTarget(0);
+        rxSpring?.setTarget(0, clamp(vx * 0.02, -40, 40));
+        rySpring?.setTarget(0, clamp(vy * 0.02, -60, 60));
+      };
+
+      hhChassis.addEventListener('pointerup', endDrag, { signal });
+      hhChassis.addEventListener('pointercancel', endDrag, { signal });
+      hhChassis.addEventListener('lostpointercapture', endDrag, { signal });
+    }
+
+    const navigateToUrl = (url: string) => {
+      closeZoomRef(true);
+      try {
+        navigate(url);
+      } catch {
+        window.location.href = url;
+      }
+    };
+
+    let closeZoomRef: (silent?: boolean) => void = () => {};
+
+    const scrollToSlide = (index: number) => {
+      window.dispatchEvent(new CustomEvent('field07:go-slide', { detail: { index } }));
+    };
+
+    const openBootDeck = () => {
+      window.dispatchEvent(new CustomEvent('field07:open-boot'));
+    };
+
+    const lizOs = createLizOsEngine({
+      screenEl: hhScreen,
+      viewportEl: lizosViewportEl,
+      apps: [createHomeApp()],
+      async loadApp(id) {
+        const factory = await appLoaders[id]();
+        return factory;
+      },
+      payload,
+      initialApp: 'home',
+      chassisEl: hhChassis,
+      modeLabelEl: hhModeLabel,
+      clockEl: lizosClockEl,
+      bootEl: lizosBootEl,
+      daemonGhEl: lizosDaemonGhEl,
+      dockOsdEl: lizosDockOsdEl,
+      toastEl: lizosToastEl,
+      appMenuEl: lizosAppMenuEl,
+      scanlinesEl,
+      navigate: navigateToUrl,
+      scrollToSlide,
+      openBootDeck,
+      tape: {
+        getState: () => tape.getState(),
+        getMeterLevels: () => tape.getMeterLevels(),
+        toggle: () => tape.toggle(),
+        prev: () => tape.prev(),
+        next: () => tape.next(),
+        subscribe: (cb) => tape.subscribe(cb),
+      },
+    });
+
+    // CNC Chassis Legend Feedback
+    const setLegendHover = (group: string | null) => {
+      hub.querySelectorAll<HTMLElement>('[data-hh-legend]').forEach((el) => {
+        el.dataset.hot = String(Boolean(group && el.dataset.hhLegend === group));
+      });
+    };
+
+    const flashLegend = (group: string | null) => {
+      if (!group) return;
+      const targets = [...hub.querySelectorAll<HTMLElement>(`[data-hh-legend="${group}"]`)];
+      if (!targets.length) return;
+      if (legendPulseTimer !== null) window.clearTimeout(legendPulseTimer);
+      targets.forEach((el) => {
+        el.dataset.pressed = 'true';
+      });
+      legendPulseTimer = window.setTimeout(() => {
+        legendPulseTimer = null;
+        if (!signal.aborted) {
+          targets.forEach((el) => {
+            delete el.dataset.pressed;
+          });
+        }
+      }, 170);
+    };
+
+    // Magnified Handheld Screen Overlay (Non-Fullscreen Loupe, reparents live OLED)
+    let isZoomed = false;
+    let prevZoomFocus: HTMLElement | null = null;
+    let savedBodyOverflow = '';
+
+    const applyZoomScale = () => {
+      if (!isZoomed || !zoomMount) return;
+      const baseW = 300;
+      const baseH = 240;
+      const availW = Math.min(window.innerWidth * 0.84, 700);
+      const availH = Math.min(window.innerHeight * 0.64, 552);
+      const scale = clamp(Math.min(availW / baseW, availH / baseH), 1.05, 2.3);
+      zoomMount.style.width = `${Math.round(baseW * scale)}px`;
+      zoomMount.style.height = `${Math.round(baseH * scale)}px`;
+      hhScreen.style.setProperty('--hh-zoom-scale', scale.toFixed(3));
+      if (zoomScaleEl) zoomScaleEl.textContent = `${scale.toFixed(1)}×`;
+    };
+
+    const dispatchAction = (action: string) => {
+      if (action === 'up' || action === 'down' || action === 'left' || action === 'right') {
+        lizOs.handleDpad(action);
+      } else if (action === 'return') {
+        lizOs.handleBack();
+      } else if (action === 'exec') {
+        lizOs.handleConfirm();
+      } else if (action === 'focus-term') {
+        emitAmbientPulse(0.85, 'click');
+        if (lizOs.isDrawerOpen()) lizOs.toggleDrawer(false);
+        if (lizOs.getActiveApp() === 'term') {
+          playSound('tick');
+          lizOs.goBack();
+        } else {
+          playSound('tick');
+          lizOs.openApp('term', { pushHistory: true });
+        }
+      } else if (action === 'menu') {
+        emitAmbientPulse(0.85, 'click');
+        lizOs.toggleDrawer();
+      }
+    };
+
+    const openZoom = () => {
+      if (isZoomed || !zoomModal || !zoomMount || !hhChassis) return;
+      const active = document.activeElement;
+      prevZoomFocus = active instanceof HTMLElement ? active : null;
+      savedBodyOverflow = document.documentElement.style.overflow;
+
+      if (hhScreenPlaceholder) hhScreenPlaceholder.hidden = false;
+      zoomMount.appendChild(hhScreen);
+      hhScreen.dataset.zoomed = 'true';
+      isZoomed = true;
+      applyZoomScale();
+
+      zoomToggleBtn?.setAttribute('aria-expanded', 'true');
+      zoomToggleBtn?.setAttribute('aria-label', '退出放大');
+      zoomToggleBtn?.setAttribute('title', '退出放大 (ESC)');
+      zoomModal.hidden = false;
+      zoomModal.dataset.open = 'true';
+      document.documentElement.style.overflow = 'hidden';
+
+      playSound('click');
+      emitAmbientPulse(0.8, 'click');
+      (zoomCloseBtn ?? zoomShell)?.focus({ preventScroll: true });
+      window.dispatchEvent(new Event('resize'));
+    };
+
+    const closeZoom = (silent = false) => {
+      if (!isZoomed || !zoomModal || !hhChassis) return;
+      isZoomed = false;
+
+      delete hhScreen.dataset.zoomed;
+      hhScreen.style.removeProperty('--hh-zoom-scale');
+      if (hhScreenPlaceholder && hhScreenPlaceholder.parentElement === hhChassis) {
+        hhChassis.insertBefore(hhScreen, hhScreenPlaceholder);
+        hhScreenPlaceholder.hidden = true;
+      } else {
+        hhChassis.appendChild(hhScreen);
+      }
+
+      if (zoomMount) {
+        zoomMount.style.removeProperty('width');
+        zoomMount.style.removeProperty('height');
+      }
+
+      zoomModal.dataset.open = 'false';
+      zoomModal.hidden = true;
+      document.documentElement.style.overflow = savedBodyOverflow;
+      zoomToggleBtn?.setAttribute('aria-expanded', 'false');
+      zoomToggleBtn?.setAttribute('aria-label', '放大掌机屏幕');
+      zoomToggleBtn?.setAttribute('title', '放大屏幕 (ESC 退出)');
+
+      if (!silent) {
+        playSound('tick');
+        const target = prevZoomFocus && prevZoomFocus.isConnected ? prevZoomFocus : hhChassis;
+        target.focus({ preventScroll: true });
+      }
+      prevZoomFocus = null;
+      window.dispatchEvent(new Event('resize'));
+    };
+    closeZoomRef = closeZoom;
+
+    zoomToggleBtn?.addEventListener(
+      'click',
+      (e) => {
+        e.stopPropagation();
+        if (isZoomed) {
+          closeZoom();
+        } else {
+          openZoom();
+        }
+      },
+      { signal }
+    );
+
+    zoomCloseBtn?.addEventListener('click', () => closeZoom(), { signal });
+
+    zoomModal?.addEventListener(
+      'click',
+      (e) => {
+        if (e.target === zoomModal) {
+          closeZoom();
+        }
+      },
+      { signal }
+    );
+
+    zoomBtns.forEach((btn) => {
+      const action = btn.dataset.zoomBtn || '';
+      if (action === 'left' || action === 'right') {
+        let isHeld = false;
+        const stopHold = () => {
+          if (!isHeld) return;
+          isHeld = false;
+          lizOs.handleDpadHold(action, false);
+        };
+        btn.addEventListener(
+          'pointerdown',
+          (e) => {
+            if (e.button !== 0) return;
+            isHeld = true;
+            lizOs.handleDpadHold(action, true);
+          },
+          { signal }
+        );
+        btn.addEventListener('pointerup', stopHold, { signal });
+        btn.addEventListener('pointercancel', stopHold, { signal });
+        btn.addEventListener('pointerleave', stopHold, { signal });
+      }
+      btn.addEventListener(
+        'click',
+        (e) => {
+          dispatchAction(action);
+          if (e.detail > 0) {
+            btn.blur();
+            zoomShell?.focus({ preventScroll: true });
+          }
+        },
+        { signal }
+      );
+    });
+
+    window.addEventListener(
+      'keydown',
+      (e) => {
+        if (!isZoomed) return;
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          e.stopPropagation();
+          closeZoom();
+        } else if (e.key === 'Tab' && zoomModal) {
+          const focusables = Array.from(
+            zoomModal.querySelectorAll<HTMLElement>(
+              'a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])'
+            )
+          ).filter((el) => el.offsetParent !== null && !el.closest('[hidden]'));
+          if (focusables.length === 0) {
+            e.preventDefault();
+            zoomShell?.focus({ preventScroll: true });
+            return;
+          }
+          const first = focusables[0];
+          const last = focusables[focusables.length - 1];
+          const active = document.activeElement as HTMLElement | null;
+          const activeIdx = active ? focusables.indexOf(active) : -1;
+          if (activeIdx === -1) {
+            e.preventDefault();
+            (e.shiftKey ? last : first).focus({ preventScroll: true });
+          } else if (e.shiftKey && activeIdx === 0) {
+            e.preventDefault();
+            last.focus({ preventScroll: true });
+          } else if (!e.shiftKey && activeIdx === focusables.length - 1) {
+            e.preventDefault();
+            first.focus({ preventScroll: true });
+          }
+        }
+      },
+      { capture: true, signal }
+    );
+
+    document.addEventListener(
+      'focusin',
+      (e) => {
+        if (!isZoomed || !zoomModal) return;
+        if (e.target instanceof Node && !zoomModal.contains(e.target)) {
+          (zoomCloseBtn ?? zoomShell)?.focus({ preventScroll: true });
+        }
+      },
+      { signal }
+    );
+
+    zoomModal?.addEventListener(
+      'keydown',
+      (e) => {
+        if (!isZoomed) return;
+        const target = e.target as HTMLElement | null;
+        if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
+        lizOs.handleKeyDown(e);
+      },
+      { signal }
+    );
+
+    zoomModal?.addEventListener(
+      'keyup',
+      (e) => {
+        if (!isZoomed) return;
+        const target = e.target as HTMLElement | null;
+        if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
+        lizOs.handleKeyUp(e);
+      },
+      { signal }
+    );
+
+    window.addEventListener(
+      'resize',
+      () => {
+        if (isZoomed) applyZoomScale();
+      },
+      { passive: true, signal }
+    );
+
+    // Physical Handheld Buttons
+    hhKeys.forEach((btn) => {
+      const action = btn.dataset.hhBtn || '';
+      const fallbackOsd = btn.dataset.hhOsd || '';
+      const group = btn.dataset.hhGroup || null;
+
+      if (fallbackOsd) {
+        const showHoverOsd = () => {
+          const text = lizOs.getOsd(action, fallbackOsd);
+          lizOs.showOsd(text || null);
+          setLegendHover(text ? group : null);
+        };
+        const clearHoverOsd = () => {
+          lizOs.showOsd(null);
+          setLegendHover(null);
+        };
+        btn.addEventListener('pointerenter', showHoverOsd, { signal });
+        btn.addEventListener('pointerleave', clearHoverOsd, { signal });
+        btn.addEventListener('focus', showHoverOsd, { signal });
+        btn.addEventListener('blur', clearHoverOsd, { signal });
+      }
+
+      if (action === 'left' || action === 'right') {
+        let isHeld = false;
+        const stopHold = () => {
+          if (!isHeld) return;
+          isHeld = false;
+          lizOs.handleDpadHold(action, false);
+        };
+        btn.addEventListener(
+          'pointerdown',
+          (e) => {
+            if (e.button !== 0) return;
+            isHeld = true;
+            lizOs.handleDpadHold(action, true);
+          },
+          { signal }
+        );
+        btn.addEventListener('pointerup', stopHold, { signal });
+        btn.addEventListener('pointercancel', stopHold, { signal });
+        btn.addEventListener('pointerleave', stopHold, { signal });
+      }
+
+      btn.addEventListener(
+        'click',
+        (e) => {
+          flashLegend(group);
+          dispatchAction(action);
+
+          if (e.detail > 0) {
+            lizOs.showOsd(null);
+            setLegendHover(null);
+            btn.blur();
+            hhChassis?.focus({ preventScroll: true });
+          }
+        },
+        { signal }
+      );
+    });
+
+    hhChassis?.addEventListener(
+      'keydown',
+      (e) => {
+        const target = e.target as HTMLElement | null;
+        if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
+        if (target?.closest('[data-hh-jog]')) return;
+        lizOs.handleKeyDown(e);
+      },
+      { signal }
+    );
+
+    hhChassis?.addEventListener(
+      'keyup',
+      (e) => {
+        const target = e.target as HTMLElement | null;
+        if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
+        if (target?.closest('[data-hh-jog]')) return;
+        lizOs.handleKeyUp(e);
+      },
+      { signal }
+    );
+
+    // Motorized 360-degree TP-7 Flywheel (REEL) synced with global TapePlayer
+    let jogDeg = 0;
+    let isDraggingJog = false;
+    let jogVel = 0;
+    let tapeRaf: number | null = null;
+    let tapeLastPerf = 0;
+    const TARGET_REEL_DPS = 78;
+
+    const applyJogRotation = (deg: number) => {
+      jogDeg = deg;
+      if (hhJogRotor) {
+        hhJogRotor.style.transform = `rotate(${deg.toFixed(1)}deg)`;
+      }
+    };
+
+    let lastPlayingStr = '';
+    let lastPctInt = -1;
+
+    const syncTapeUi = (state: TapePlayerState) => {
+      const ratio = Math.max(0, Math.min(1, state.progress));
+      const pctInt = Math.round(ratio * 100);
+      const playingStr = String(state.playing);
+
+      if (playingStr !== lastPlayingStr) {
+        lastPlayingStr = playingStr;
+        hhScreen.dataset.playing = playingStr;
+        if (hhJog) hhJog.dataset.playing = playingStr;
+      }
+
+      if (pctInt !== lastPctInt) {
+        lastPctInt = pctInt;
+        if (hhJog) hhJog.setAttribute('aria-valuenow', String(pctInt));
+      }
+    };
+
+    const stopTapeLoop = () => {
+      if (tapeRaf !== null) {
+        window.cancelAnimationFrame(tapeRaf);
+        tapeRaf = null;
+      }
+      tapeLastPerf = 0;
+      if (hhJogRotor) delete hhJogRotor.dataset.spinning;
+    };
+
+    const stepTapeLoop = (now: number) => {
+      if (signal.aborted || document.hidden) {
+        stopTapeLoop();
+        return;
+      }
+      const dt = tapeLastPerf > 0 ? Math.min(0.05, Math.max(0.001, (now - tapeLastPerf) / 1000)) : 1 / 60;
+      tapeLastPerf = now;
+
+      const state = tape.getState();
+      syncTapeUi(state);
+
+      if (!prefersReducedMotion() && !isDraggingJog) {
+        if (state.playing) {
+          jogVel += (TARGET_REEL_DPS - jogVel) * Math.min(1, dt * 8.5);
+        } else {
+          jogVel *= Math.exp(-dt * 4.8);
+          if (Math.abs(jogVel) < 0.8) jogVel = 0;
+        }
+        if (jogVel > 0.1) {
+          if (hhJogRotor) hhJogRotor.dataset.spinning = 'true';
+          applyJogRotation((jogDeg + jogVel * dt) % 360000);
+        } else if (!state.playing && hhJogRotor) {
+          delete hhJogRotor.dataset.spinning;
+        }
+      } else if (hhJogRotor) {
+        delete hhJogRotor.dataset.spinning;
+      }
+
+      if (state.playing || Math.abs(jogVel) > 0.8) {
+        tapeRaf = window.requestAnimationFrame(stepTapeLoop);
+      } else {
+        stopTapeLoop();
+      }
+    };
+
+    const ensureTapeLoop = () => {
+      if (tapeRaf === null && !document.hidden) {
+        tapeLastPerf = 0;
+        tapeRaf = window.requestAnimationFrame(stepTapeLoop);
+      }
+    };
+
+    syncTapeUi(tape.getState());
+    if (tape.getState().playing) ensureTapeLoop();
+
+    const unsubTape = tape.subscribe((state) => {
+      if (signal.aborted) return;
+      syncTapeUi(state);
+      if (state.playing || Math.abs(jogVel) > 0.8) {
+        ensureTapeLoop();
+      }
+    });
+
+    if (hhJog && hhJogRotor) {
+      const jogOsd = hhJog.dataset.hhOsd || 'REEL · 单击播放/暂停 · 旋转搓带调进度';
+      const showJogOsd = () => {
+        lizOs.showOsd(jogOsd);
+        setLegendHover('jog');
+      };
+      const hideJogOsd = () => {
+        lizOs.showOsd(null);
+        setLegendHover(null);
+      };
+      hhJog.addEventListener('pointerenter', showJogOsd, { signal });
+      hhJog.addEventListener('pointerleave', hideJogOsd, { signal });
+      hhJog.addEventListener('focus', showJogOsd, { signal });
+      hhJog.addEventListener('blur', hideJogOsd, { signal });
+
+      let lastAngle = 0;
+      let startX = 0;
+      let startY = 0;
+      let hasDragged = false;
+      let microAccum = 0;
+      let jogPointerId: number | null = null;
+
+      const angleOf = (e: PointerEvent) => {
+        const rect = hhJog.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        return (Math.atan2(e.clientY - cy, e.clientX - cx) * 180) / Math.PI;
+      };
+
+      hhJog.addEventListener(
+        'pointerdown',
+        (e) => {
+          if (e.button !== 0 || isDraggingJog) return;
+          isDraggingJog = true;
+          jogPointerId = e.pointerId;
+          hasDragged = false;
+          startX = e.clientX;
+          startY = e.clientY;
+          lastAngle = angleOf(e);
+          microAccum = 0;
+          hhJogRotor.dataset.dragging = 'true';
+          try {
+            hhJog.setPointerCapture(e.pointerId);
+          } catch {}
+        },
+        { signal }
+      );
+
+      hhJog.addEventListener(
+        'pointermove',
+        (e) => {
+          if (!isDraggingJog || (jogPointerId !== null && e.pointerId !== jogPointerId)) return;
+          if (Math.hypot(e.clientX - startX, e.clientY - startY) > 4) {
+            hasDragged = true;
+          }
+          const a = angleOf(e);
+          let da = a - lastAngle;
+          if (da > 180) da -= 360;
+          if (da < -180) da += 360;
+          lastAngle = a;
+
+          applyJogRotation(jogDeg + da);
+          microAccum += da;
+          tape.scrubByDeltaSec((da / 360) * 24);
+
+          if (Math.abs(microAccum) >= 18) {
+            playSound('microTick');
+            emitAmbientPulse(0.4, 'tick');
+            microAccum = 0;
+          }
+        },
+        { signal }
+      );
+
+      const endJogDrag = (e: PointerEvent) => {
+        if (!isDraggingJog || (jogPointerId !== null && e.pointerId !== jogPointerId)) return;
+        isDraggingJog = false;
+        jogPointerId = null;
+        delete hhJogRotor.dataset.dragging;
+        try {
+          if (hhJog.hasPointerCapture(e.pointerId)) {
+            hhJog.releasePointerCapture(e.pointerId);
+          }
+        } catch {}
+        if (e.type === 'pointerup' && !hasDragged) {
+          tape.toggle();
+          playSound('click');
+          flashLegend('jog');
+          emitAmbientPulse(0.8, 'latch');
+        }
+        if (document.activeElement === hhJog) {
+          hhJog.blur();
+        }
+      };
+
+      hhJog.addEventListener('pointerup', endJogDrag, { signal });
+      hhJog.addEventListener('pointercancel', endJogDrag, { signal });
+      hhJog.addEventListener('lostpointercapture', endJogDrag, { signal });
+
+      let jogWheelCooldown = 0;
+      hhJog.addEventListener(
+        'wheel',
+        (e) => {
+          if (Math.abs(e.deltaY) < 4) return;
+          e.preventDefault();
+          e.stopPropagation();
+          const now = Date.now();
+          if (now - jogWheelCooldown < 70) return;
+          jogWheelCooldown = now;
+          const dir = e.deltaY >= 0 ? 1 : -1;
+          tape.scrubByDeltaSec(dir * 3);
+          applyJogRotation(jogDeg + dir * 18);
+          playSound('microTick');
+          emitAmbientPulse(0.35, 'tick');
+        },
+        { passive: false, signal }
+      );
+
+      hhJog.addEventListener(
+        'keydown',
+        (e) => {
+          if (e.key === 'ArrowRight' || e.key === 'ArrowUp') {
+            e.preventDefault();
+            tape.scrubByDeltaSec(5);
+            applyJogRotation(jogDeg + 20);
+            playSound('microTick');
+          } else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') {
+            e.preventDefault();
+            tape.scrubByDeltaSec(-5);
+            applyJogRotation(jogDeg - 20);
+            playSound('microTick');
+          } else if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            tape.toggle();
+            playSound('click');
+            flashLegend('jog');
+            emitAmbientPulse(0.8, 'latch');
+          }
+        },
+        { signal }
+      );
+    }
+
+    const copyRssBtn = hub.querySelector<HTMLButtonElement>('[data-hero-copy-rss]');
+    const copyRssLabel = hub.querySelector<HTMLElement>('[data-hero-copy-rss-label]');
+    copyRssBtn?.addEventListener(
+      'click',
+      async () => {
+        const rssUrl =
+          copyRssBtn.dataset.rssUrl ||
+          `${window.location.origin}${copyRssBtn.dataset.rssPath || ''}`;
+        const ok = await copyTextToClipboard(rssUrl);
+        if (signal.aborted) return;
+        if (!ok) {
+          navigate('/subscribe');
+          return;
+        }
+        playSound('click');
+        if (copyRssLabel) copyRssLabel.textContent = '已复制 ✓';
+        if (copyRssTimer !== null) window.clearTimeout(copyRssTimer);
+        copyRssTimer = window.setTimeout(() => {
+          copyRssTimer = null;
+          if (!signal.aborted && copyRssLabel) {
+            copyRssLabel.textContent = '复制 RSS';
+          }
+        }, 1800);
+      },
+      { signal }
+    );
+
+    hub.querySelector('[data-hub-scroll-down]')?.addEventListener(
+      'click',
+      () => {
+        playSound('tick');
+        scrollToSlide(1);
+      },
+      { signal }
+    );
+
+    document.addEventListener(
+      'visibilitychange',
+      () => {
+        if (document.hidden) {
+          stopTapeLoop();
+        } else if (!signal.aborted && (tape.getState().playing || Math.abs(jogVel) > 0.8)) {
+          ensureTapeLoop();
+        }
+      },
+      { signal }
+    );
+
+    // Scheme 2 airy translucent pill + 5x7 circular-dot LED SVG typewriter (CLS = 0)
+    const dotBio = hub.querySelector<HTMLElement>('[data-hero-dot-bio]');
+    const dotL1A = hub.querySelector<HTMLElement>('[data-dot-l1-a]');
+    const dotL1Name = hub.querySelector<HTMLElement>('[data-dot-l1-name]');
+    const dotL1B = hub.querySelector<HTMLElement>('[data-dot-l1-b]');
+    const dotL2A = hub.querySelector<HTMLElement>('[data-dot-l2-a]');
+    const dotL2Spark = hub.querySelector<HTMLElement>('[data-dot-l2-spark]');
+    const dotL2B = hub.querySelector<HTMLElement>('[data-dot-l2-b]');
+    const dotL2Tail = hub.querySelector<HTMLElement>('[data-dot-l2-tail]');
+    const dotStar = hub.querySelector<HTMLElement>('[data-dot-star]');
+    const dotPill = hub.querySelector<HTMLButtonElement>('[data-dot-pill]');
+    const dotCaret1 = hub.querySelector<HTMLElement>('[data-dot-caret-1]');
+    const dotCaret2 = hub.querySelector<HTMLElement>('[data-dot-caret-2]');
+    const dotCaretEnd = hub.querySelector<HTMLElement>('[data-dot-caret-end]');
+    const oledGlyphGroups = dotPill
+      ? Array.from(dotPill.querySelectorAll<SVGGElement>('[data-oled-glyph]'))
+      : [];
+    let termTimer: number | null = null;
+    let ledTimers: number[] = [];
+    let termStarted = false;
+    let termPausedByHidden = false;
+    let pendingResumeFn: (() => void) | null = null;
+
+    const clearLedTimers = () => {
+      while (ledTimers.length > 0) {
+        const id = ledTimers.pop();
+        if (id !== undefined) window.clearTimeout(id);
+      }
+    };
+
+    const clearTermTimer = () => {
+      if (termTimer !== null) {
+        window.clearTimeout(termTimer);
+        termTimer = null;
+      }
+      clearLedTimers();
+      pendingResumeFn = null;
+    };
+
+    if (
+      dotBio &&
+      dotL1A &&
+      dotL1Name &&
+      dotL1B &&
+      dotL2A &&
+      dotL2Spark &&
+      dotL2B &&
+      dotL2Tail &&
+      dotStar &&
+      dotPill &&
+      dotCaret1 &&
+      dotCaret2 &&
+      dotCaretEnd
+    ) {
+      const txtL1A = dotBio.dataset.l1A || '';
+      const txtL1Name = dotBio.dataset.l1Name || '';
+      const txtL1B = dotBio.dataset.l1B || '';
+      const txtL2A = dotBio.dataset.l2A || '';
+      const txtL2Spark = dotBio.dataset.l2Spark || '';
+      const txtL2B = dotBio.dataset.l2B || '';
+      const txtL2Tail = dotBio.dataset.l2Tail || '';
+
+      const scheduleTerm = (fn: () => void, ms: number) => {
+        if (termTimer !== null) {
+          window.clearTimeout(termTimer);
+          termTimer = null;
+        }
+        pendingResumeFn = fn;
+        termTimer = window.setTimeout(() => {
+          termTimer = null;
+          pendingResumeFn = null;
+          if (signal.aborted) return;
+          if (document.hidden) {
+            termPausedByHidden = true;
+            pendingResumeFn = fn;
+            return;
+          }
+          fn();
+        }, ms);
+      };
+
+      const scheduleLed = (fn: () => void, ms: number) => {
+        const id = window.setTimeout(() => {
+          ledTimers = ledTimers.filter((t) => t !== id);
+          if (signal.aborted) return;
+          fn();
+        }, ms);
+        ledTimers.push(id);
+      };
+
+      const setOledStandby = () => {
+        oledGlyphGroups.forEach((group) => {
+          group.querySelectorAll('.hero-ai-dot').forEach((dot) => {
+            dot.classList.remove('is-lit', 'is-peak');
+          });
+        });
+      };
+
+      const igniteOledMatrix = () => {
+        clearLedTimers();
+        void dotStar.offsetWidth;
+        dotStar.classList.add('is-on');
+        dotPill.classList.add('is-on');
+        if (oledGlyphGroups.length === 0) {
+          dotCaretEnd.hidden = false;
+          dotCaretEnd.classList.add('is-on');
+          return;
+        }
+        oledGlyphGroups.forEach((group, idx) => {
+          const dots = Array.from(group.querySelectorAll<SVGCircleElement>('.hero-ai-dot'));
+          const base = 75 + idx * 52;
+          scheduleLed(() => {
+            dots.forEach((d) => d.classList.add('is-peak'));
+          }, base);
+          scheduleLed(() => {
+            dots.forEach((d) => {
+              d.classList.remove('is-peak');
+              d.classList.add('is-lit');
+            });
+            if (idx === oledGlyphGroups.length - 1) {
+              dotCaretEnd.hidden = false;
+              dotCaretEnd.classList.add('is-on');
+            }
+          }, base + 60);
+        });
+      };
+
+      const typeSegments = (
+        segments: Array<{
+          el: HTMLElement;
+          text: string;
+          baseMs?: number;
+        }>,
+        caret: HTMLElement,
+        onComplete: () => void
+      ) => {
+        let segIdx = 0;
+        let charIdx = 0;
+        const step = () => {
+          if (signal.aborted) return;
+          const seg = segments[segIdx];
+          if (!seg) {
+            onComplete();
+            return;
+          }
+          if (charIdx === 0) {
+            seg.el.after(caret);
+          }
+          if (charIdx < seg.text.length) {
+            const ch = seg.text[charIdx];
+            charIdx += 1;
+            seg.el.textContent = seg.text.slice(0, charIdx);
+            const base = seg.baseMs ?? 24;
+            const delay = ch === ' ' ? Math.max(16, base - 6) : base + (charIdx % 3) * 7;
+            scheduleTerm(step, delay);
+          } else {
+            segIdx += 1;
+            charIdx = 0;
+            if (segIdx < segments.length) {
+              scheduleTerm(step, 18);
+            } else {
+              onComplete();
+            }
+          }
+        };
+        step();
+      };
+
+      const runDotTypewriter = () => {
+        if (signal.aborted) return;
+        clearTermTimer();
+        termStarted = true;
+
+        dotL1A.textContent = '';
+        dotL1Name.textContent = '';
+        dotL1B.textContent = '';
+        dotL2A.textContent = '';
+        dotL2Spark.textContent = '';
+        dotL2B.textContent = '';
+        dotL2Tail.textContent = '';
+
+        dotStar.classList.remove('is-on');
+        dotPill.classList.remove('is-on');
+        dotCaretEnd.classList.remove('is-on');
+        dotCaretEnd.hidden = true;
+        setOledStandby();
+
+        dotCaret2.hidden = true;
+        dotCaret1.hidden = false;
+        dotL1A.after(dotCaret1);
+
+        scheduleTerm(() => {
+          typeSegments(
+            [
+              { el: dotL1A, text: txtL1A },
+              { el: dotL1Name, text: txtL1Name },
+              { el: dotL1B, text: txtL1B },
+            ],
+            dotCaret1,
+            () => {
+              scheduleTerm(() => {
+                dotCaret1.hidden = true;
+                dotCaret2.hidden = false;
+                dotL2A.after(dotCaret2);
+                typeSegments(
+                  [
+                    { el: dotL2A, text: txtL2A },
+                    { el: dotL2Spark, text: txtL2Spark },
+                    { el: dotL2B, text: txtL2B },
+                    { el: dotL2Tail, text: txtL2Tail },
+                  ],
+                  dotCaret2,
+                  () => {
+                    dotCaret2.hidden = true;
+                    igniteOledMatrix();
+                  }
+                );
+              }, 150);
+            }
+          );
+        }, 90);
+      };
+
+      dotPill.addEventListener(
+        'click',
+        () => {
+          if (prefersReducedMotion()) return;
+          runDotTypewriter();
+        },
+        { signal }
+      );
+
+      if (!prefersReducedMotion()) {
+        const bootOverlay = document.getElementById('boot-deck-overlay');
+        if (bootOverlay && !bootOverlay.classList.contains('hidden')) {
+          window.addEventListener(
+            'field07:boot-entered',
+            () => scheduleTerm(runDotTypewriter, 120),
+            { once: true, signal }
+          );
+        } else {
+          scheduleTerm(runDotTypewriter, 140);
+        }
+
+        document.addEventListener(
+          'visibilitychange',
+          () => {
+            if (document.hidden) {
+              if (termTimer !== null) {
+                window.clearTimeout(termTimer);
+                termTimer = null;
+                termPausedByHidden = true;
+              }
+            } else if (termPausedByHidden && !signal.aborted) {
+              termPausedByHidden = false;
+              const resume = pendingResumeFn;
+              if (resume) {
+                scheduleTerm(resume, 100);
+              } else if (!termStarted) {
+                runDotTypewriter();
+              }
+            }
+          },
+          { signal }
+        );
+      }
+    }
+
+    hubCleanup = () => {
+      clearTermTimer();
+      closeZoom(true);
+      if (zoomModal && zoomModal.parentElement === document.body) {
+        zoomModal.remove();
+      }
+      appMenuObserver?.disconnect();
+      appMenuObserver = null;
+      lizOs.destroy();
+      stopTapeLoop();
+      unsubTape();
+      unmountAmbient();
+      if (hoverLightRaf) {
+        window.cancelAnimationFrame(hoverLightRaf);
+        hoverLightRaf = 0;
+      }
+      if (powerOnTimer !== null) {
+        window.clearTimeout(powerOnTimer);
+        powerOnTimer = null;
+      }
+      if (hhChassis) {
+        delete hhChassis.dataset.hhPoweron;
+      }
+      rxSpring?.stop();
+      rySpring?.stop();
+      tzSpring?.stop();
+      rxSpring = null;
+      rySpring = null;
+      tzSpring = null;
+      if (copyRssTimer !== null) {
+        window.clearTimeout(copyRssTimer);
+        copyRssTimer = null;
+      }
+      if (tiltStage) {
+        delete tiltStage.dataset.dragging;
+        delete (tiltStage as HTMLElement & { __hhPoseMoving?: () => boolean }).__hhPoseMoving;
+      }
+      if (crtWakeTimer !== null) {
+        window.clearTimeout(crtWakeTimer);
+        crtWakeTimer = null;
+      }
+      if (legendPulseTimer !== null) {
+        window.clearTimeout(legendPulseTimer);
+        legendPulseTimer = null;
+      }
+      ac.abort();
+      lastHubEl = null;
+    };
+  }
+
+  document.addEventListener('astro:page-load', initIslandConsoleHub);
+  document.addEventListener('astro:before-swap', () => {
+    hubCleanup?.();
+    hubCleanup = null;
+  });
+  if (document.readyState !== 'loading') {
+    initIslandConsoleHub();
+  }
+</script>

@@ -1,0 +1,14 @@
+{
+  "vol": "VOL. 06",
+  "title": "Customer Churn Prediction",
+  "tagline": "面向存量留存的客户流失分析与预测建模实践",
+  "description": "端到端覆盖探索性分析（EDA）、特征工程与多分类器对比评估，输出高风险客户归因并沉淀可复现的 Jupyter 实验流水线。",
+  "category": "DATA / ML",
+  "status": "SHIPPED",
+  "year": "2025",
+  "stack": ["Python", "Pandas", "Scikit-learn", "Jupyter"],
+  "artwork": "churn-cohort",
+  "repoUrl": "https://github.com/KIANAttt/Graduation",
+  "featured": false,
+  "order": 6
+}

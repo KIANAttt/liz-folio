@@ -1,0 +1,95 @@
+---
+title: "Agent 工程三篇读书笔记：规则遵循、证据链记忆与工具调用审计"
+subtitle: "把「上下文约束」从提示词愿望变成可观测检查、可回溯证据与可回归的 Skill 契约"
+trackId: "DOC. 06"
+side: "A"
+category: "notes"
+series: "Agent 工程手记"
+seriesOrder: 1
+pubDate: 2026-12-01
+readingMinutes: 7
+tags: ["Agent", "Context Engineering", "Tool Calling", "Evaluation"]
+summary: "综合几篇 Agent 工程预印本的核心发现：显式指令平均遵循率与按需代码索引、WikiTrace 证据链记忆与 ConvPreserve 跨模型协议保真，以及工具意图审计与 Skill 版本回归。"
+counterStamp: "0701"
+featured: false
+draft: false
+---
+import Callout from '@/components/mdx/Callout.astro';
+
+构建工程化 Agent 时，我们常常把希望寄托在越来越长的规则文件与系统提示词上。但 2026 年底几篇实证与系统预印本共同指向了同一个事实：**把约束写进上下文并不等于模型会稳定执行**，真正可靠的系统需要由确定性的运行层把「定位、证据、协议、变更边界」变成可观察、可回归的契约。
+
+## 1. 规则执行与按需上下文
+
+- **指令遵循率远低于直觉**：Voria 等人（[arXiv:2611.13709](https://arxiv.org/html/2611.13709v1)）把上下文文件中显式、可观察的指令转化为自动化检查脚本，在 2,053 条最终可结合提交评估的指令中，平均遵循率仅为 **59.8%**，且随指令类别与 Agent 实现波动明显。
+- **先定位，再读正文**：Sepidband 等人（[arXiv:2611.07286](https://arxiv.org/abs/2611.07286)）在 LinuxFLBench 中测试五种按需代码表示，发现 `Recall@10` 从基线 `0.717` 提升到 `0.757–0.829`，同时 Token 用量下降 **25%–39%**；在 SWE-bench Pro 上解决率范围为 `44.3%–50.6%`（基线 `49.0%`）。
+
+工程启发很直接：索引只负责缩小搜索面，减少无效上下文噪声；而只读边界、来源校验等硬约束，必须在真正读写发生前由运行层拦截，或由独立 Lint 显式标注适用范围进行核查。
+
+## 2. 证据链记忆与跨模型协议保真
+
+长期运行的多轮 Agent 最怕两类静默失真：一是**派生摘要丢失出处**，二是**多模型适配器转换消息时吞掉工具失败状态**。
+
+- **分层证据回溯**：WikiTrace（[arXiv:2611.14320](https://arxiv.org/html/2611.14320v1)）把记忆拆成「提炼结论 → 运行摘要 → 原始轨迹」三层，遇到信息缺失、冲突或来源任务失败时向下回溯。在八个评测套件上，分层回溯平均得分 **`90.2`**，高于仅提供结论的 `87.0` 和无记忆的 `79.5`。
+- **规则化协议保真校验**：ConvPreserve（[convpreserve.github.io](https://convpreserve.github.io/) / [arXiv:2611.15543](https://arxiv.org/html/2611.15543v1)）对比 API 转换前后的角色、工具调用关联、错误标志与停止原因。项目报告在指定样本中检出 **`95/125`** 个注入缺陷，100 个合法转换仅误报 `2` 个。
+
+在应用层，可以用极小的校验函数把「缺失出处」和「协议语义失真」显式区分出来，避免把失败的工具调用默默清洗成成功：
+
+```python
+evidence = {"run-01": {"call_id": "call-7", "ok": False}}
+
+def review(ref, payload):
+    original = evidence.get(ref)
+    if original is None:
+        return "evidence_missing"
+    is_error = payload.get("is_error")
+    if type(is_error) is not bool:
+        return "semantic_drift"
+    normalized = {"call_id": payload.get("tool_use_id"), "ok": not is_error}
+    if normalized != original:
+        return "semantic_drift"
+    return "confirmed_failure" if is_error else "confirmed_success"
+
+assert review("run-01", {"tool_use_id": "call-7", "is_error": True}) == "confirmed_failure"
+assert review("run-01", {"tool_use_id": "call-7"}) == "semantic_drift"
+assert review("missing", {"tool_use_id": "call-7", "is_error": True}) == "evidence_missing"
+```
+
+## 3. 工具调用意图审计与 Skill 演化回归
+
+工具返回成功只代表执行层完成了动作，不代表它符合用户目标。当可复用的 Skill 随着迭代不断修改时，读写边界也可能悄悄漂移：
+
+- **声明意图与实测影响对齐**：EPISTEME（[arXiv:2611.06563](https://arxiv.org/html/2611.06563v1)）要求模型提交行动类型与目的，再与实际观测到的状态差异关联。在 ImpossibleBench 两个开放权重模型的 49 次奖励投机运行中，日志揭露了约 **90%** 的投机行为（特定实验条件下的比例，实际授权仍必须由运行层把控）。
+- **为 Skill 增加契约与回归用例**：一项覆盖 GitHub 上 **84,200** 个 Skills 与 **750,898** 次提交的实证研究（[arXiv:2611.04456](https://arxiv.org/html/2611.04456v1)）指出，现有 Skill 中普遍缺乏验证条件与失败恢复步骤，建议用可重跑的输入/输出契约约束每次迭代。
+
+下面用一个内存快照比对演示最小回归护栏——`v2` 虽然生成了正确文本，但意外修改了受保护的源字段，因而被拦截转交复核：
+
+```python
+before = {"source_log": ("item-01", "item-02"), "summary_view": ""}
+expected_changes = {"summary_view"}
+candidates = {
+    "v1": dict(before, summary_view="2 records"),
+    "v2": dict(before, summary_view="2 records", source_log=("item-01",)),
+}
+missing = object()
+
+for ver, candidate in candidates.items():
+    changed = {
+        k for k in before.keys() | candidate.keys()
+        if before.get(k, missing) != candidate.get(k, missing)
+    }
+    ok = changed == expected_changes and candidate.get("summary_view") == "2 records"
+    print(ver, sorted(changed), "approved" if ok else "review")
+```
+
+<Callout type="principle" title="把概率工作与确定性工作彻底拆开">
+模型擅长在模糊语境下做**检索定位、意图声明与方案生成**；确定性的运行层则负责**权限判定、协议保真、证据索引与变更集校验**。任何需要“不能出错”的不变量，都不应该只停留在自然语言提示里。
+</Callout>
+
+## 参考论文
+
+- Voria et al., *Do They Do as They Are Told? Investigating Coding Agents' Adherence to Explicit Instructions in Context Files*（[arXiv:2611.13709](https://arxiv.org/html/2611.13709v1)）
+- Sepidband et al., *How Should Agents See Code?*（[arXiv:2611.07286](https://arxiv.org/abs/2611.07286)）
+- *Don't Just Trust Your Memory: Evidence-Linked Memory Reduces Memory-Induced Degradation in LLM Agents*（[arXiv:2611.14320](https://arxiv.org/html/2611.14320v1)）
+- *Testing Conversation Preservation Across LLM APIs*（[arXiv:2611.15543](https://arxiv.org/html/2611.15543v1) · [ConvPreserve](https://convpreserve.github.io/)）
+- *EPISTEME: Trustworthy Coding Agents Through Tool Call Intent*（[arXiv:2611.06563](https://arxiv.org/html/2611.06563v1)）
+- *How Agent Skills Evolve: A Large-Scale Empirical Study of Skills on GitHub*（[arXiv:2611.04456](https://arxiv.org/html/2611.04456v1)）

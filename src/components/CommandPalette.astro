@@ -1,0 +1,603 @@
+---
+---
+
+<div
+  id="cmd-palette"
+  class="cmd-backdrop fixed inset-0 z-[70] hidden items-start justify-center pt-[12vh] px-4 bg-black/38 dark:bg-black/62 backdrop-blur-[6px]"
+  role="dialog"
+  aria-modal="true"
+  aria-label="全局检索与命令终端"
+>
+  <div class="cmd-dialog-panel w-full max-w-[560px] bg-surface/96 backdrop-blur-xl border border-border-strong/55 rounded-[14px] shadow-[0_24px_64px_-20px_rgba(12,16,24,0.3)] dark:shadow-[0_28px_72px_-16px_rgba(0,0,0,0.82)] overflow-hidden">
+    <div class="flex items-center gap-3 px-4 py-3.5 border-b border-hairline/75">
+      <svg
+        class="w-[15px] h-[15px] text-muted shrink-0"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.75"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <circle cx="11" cy="11" r="7.5" />
+        <path d="m20 20-3.8-3.8" />
+      </svg>
+      <input
+        id="cmd-input"
+        type="text"
+        placeholder="搜索文章、随笔、实验、项目或执行指令..."
+        aria-label="搜索文章、随笔、实验、项目或执行指令"
+        class="w-full bg-transparent text-[14.5px] text-ink placeholder:text-faint focus:outline-none"
+        autocomplete="off"
+      />
+      <button type="button" id="cmd-close" class="cmd-esc-btn" aria-label="关闭命令面板">
+        ESC
+      </button>
+    </div>
+
+    <div
+      id="cmd-results-wrap"
+      data-hover-pill-list
+      data-pill-sticky="true"
+      class="cmd-caliper-list relative max-h-[54vh] overflow-y-auto py-1.5"
+    >
+      <ul id="cmd-results" class="space-y-0.5"></ul>
+    </div>
+
+    <div class="px-4 py-2.5 border-t border-hairline/70 bg-subtle/35 flex items-center justify-between font-mono text-[10.5px] text-muted">
+      <div class="flex items-center gap-3">
+        <span class="inline-flex items-center gap-1"><kbd class="cmd-kbd">↑↓</kbd><span>选择</span></span>
+        <span class="inline-flex items-center gap-1"><kbd class="cmd-kbd">↵</kbd><span>确认</span></span>
+        <span class="inline-flex items-center gap-1"><kbd class="cmd-kbd">ESC</kbd><span>关闭</span></span>
+      </div>
+      <span id="cmd-count" class="tabular-nums tracking-[0.06em] text-faint">0 ITEMS</span>
+    </div>
+  </div>
+</div>
+
+<style>
+  .cmd-esc-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 24px;
+    padding: 0 7px;
+    border-radius: 6px;
+    border: 1px solid var(--border-hairline);
+    background: color-mix(in srgb, var(--bg-subtle) 72%, transparent);
+    color: var(--ink-muted);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    line-height: 1;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition:
+      color 140ms ease,
+      border-color 140ms ease,
+      background-color 140ms ease,
+      transform 90ms ease;
+  }
+
+  .cmd-esc-btn:hover {
+    color: var(--ink-primary);
+    border-color: var(--border-strong);
+    background: var(--bg-elevated);
+  }
+
+  .cmd-esc-btn:active {
+    transform: translateY(0.5px);
+  }
+
+  .cmd-esc-btn:focus-visible {
+    outline: 1.5px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .cmd-kbd {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 4px;
+    border-radius: 4px;
+    border: 1px solid var(--border-hairline);
+    background: color-mix(in srgb, var(--bg-surface) 80%, transparent);
+    color: var(--ink-secondary);
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    line-height: 1;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .cmd-esc-btn {
+      transition: none !important;
+    }
+  }
+</style>
+
+<script>
+  import { navigate } from 'astro:transitions/client';
+  import { toggleAmbient } from '@/lib/ambient-pref';
+  import { getSharedSearchIndex, prefersReducedMotion, runApertureTransition, type SearchIndexEntry } from '@/lib/motion';
+  import { playSound, toggleSound } from '@/lib/sound';
+  import { getTapePlayer } from '@/lib/tape-player';
+
+  type SearchItem = SearchIndexEntry;
+
+  const QUICK_ACTIONS: SearchItem[] = [
+    {
+      type: 'action',
+      title: '切换亮暗机身 (TP-7 银灰 ↔ 907X 哑光黑)',
+      subtitle: 'Toggle TP-7 Silver Light / Hasselblad 907X Matte Black',
+      badge: 'CMD',
+      actionId: 'toggle-dark',
+      keywords: 'dark light theme 暗色 亮色 907x',
+    },
+    {
+      type: 'action',
+      title: '切换机械按键与快门音效 (SND ON/OFF)',
+      subtitle: 'Toggle Web Audio procedural keycap & shutter sounds',
+      badge: 'CMD',
+      actionId: 'toggle-sound',
+      keywords: 'sound audio mute 声音 音效 静音',
+    },
+    {
+      type: 'action',
+      title: '播放 / 暂停背景磁带 (Tape Play/Pause)',
+      subtitle: 'Toggle ambient tape synthesizer playback',
+      badge: 'CMD',
+      actionId: 'toggle-tape',
+      keywords: 'tape play pause music bgm 磁带 播放 暂停 音乐 背景音',
+    },
+    {
+      type: 'action',
+      title: '下一首磁带曲目 (Next Track)',
+      subtitle: 'Skip to the next built-in tape synth track',
+      badge: 'CMD',
+      actionId: 'next-tape',
+      keywords: 'next track skip tape music 下一首 切歌 磁带',
+    },
+    {
+      type: 'action',
+      title: '上一首磁带曲目 (Previous Track)',
+      subtitle: 'Return to the previous built-in tape synth track',
+      badge: 'CMD',
+      actionId: 'prev-tape',
+      keywords: 'prev previous track tape music 上一首 切歌 磁带',
+    },
+    {
+      type: 'action',
+      title: '切换页面呼吸光影背景',
+      subtitle: '开启或关闭正常浏览页的影棚天光呼吸层',
+      badge: 'CMD',
+      actionId: 'toggle-ambient',
+      keywords: 'ambient breath light background 光影 背景 呼吸 动效',
+    },
+    {
+      type: 'action',
+      title: '唤出 TP-7 开机台 (Standby Deck)',
+      subtitle: 'Open the interactive TP-7 hardware standby console',
+      badge: 'CMD',
+      actionId: 'open-boot-deck',
+      keywords: 'tp7 boot deck 开机台 待机 硬件',
+    },
+  ];
+
+  let cachedIndex: SearchItem[] | null = null;
+  let activeIndex = 0;
+  let currentItems: SearchItem[] = [];
+  let closeTimer: number | null = null;
+  let openSeq = 0;
+  let searchSeq = 0;
+  let lastFocusedEl: HTMLElement | null = null;
+
+  function getPaletteFocusable(modal: HTMLElement): HTMLElement[] {
+    return [
+      ...modal.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      ),
+    ].filter((el) => el.getClientRects().length > 0);
+  }
+
+  function trapPaletteFocus(e: KeyboardEvent, modal: HTMLElement) {
+    if (e.key !== 'Tab') return;
+    const focusables = getPaletteFocusable(modal);
+    if (focusables.length === 0) return;
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    const active = document.activeElement as HTMLElement | null;
+    if (e.shiftKey) {
+      if (!active || !modal.contains(active) || active === first) {
+        e.preventDefault();
+        last.focus();
+      }
+    } else if (!active || !modal.contains(active) || active === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  }
+
+  async function loadSearchIndex(): Promise<SearchItem[]> {
+    if (cachedIndex) return cachedIndex;
+    const data = await getSharedSearchIndex();
+    cachedIndex = [...data, ...QUICK_ACTIONS];
+    return cachedIndex;
+  }
+
+  function filterItems(all: SearchItem[], q: string): SearchItem[] {
+    if (!q) return all.slice(0, 14);
+    return all
+      .filter(
+        (item) =>
+          item.title.toLowerCase().includes(q) ||
+          (item.subtitle || '').toLowerCase().includes(q) ||
+          item.badge.toLowerCase().includes(q) ||
+          item.keywords.toLowerCase().includes(q)
+      )
+      .slice(0, 14);
+  }
+
+  function runAction(actionId: string, returnFocusTo?: HTMLElement | null) {
+    if (actionId === 'toggle-dark') {
+      const nextDark = !document.documentElement.classList.contains('dark');
+      playSound('toggle');
+      runApertureTransition(() => {
+        document.documentElement.classList.toggle('dark', nextDark);
+        try {
+          window.localStorage.setItem('archive-theme', nextDark ? 'dark' : 'light');
+        } catch {}
+        window.dispatchEvent(new CustomEvent('archive:theme-change', { detail: { dark: nextDark } }));
+      });
+    } else if (actionId === 'toggle-sound') {
+      toggleSound();
+    } else if (actionId === 'toggle-tape') {
+      getTapePlayer().toggle();
+      playSound('click');
+    } else if (actionId === 'next-tape') {
+      getTapePlayer().next();
+      playSound('tick');
+      window.dispatchEvent(new CustomEvent('archive:tape-active'));
+    } else if (actionId === 'prev-tape') {
+      getTapePlayer().prev();
+      playSound('tick');
+      window.dispatchEvent(new CustomEvent('archive:tape-active'));
+    } else if (actionId === 'toggle-ambient') {
+      playSound('toggle');
+      toggleAmbient();
+    } else if (actionId === 'open-boot-deck') {
+      playSound('click');
+      if (document.getElementById('boot-deck-overlay')) {
+        window.dispatchEvent(
+          new CustomEvent('field07:open-boot', {
+            detail: { returnFocusTo: returnFocusTo ?? null },
+          })
+        );
+      } else {
+        try {
+          navigate('/?boot=1');
+        } catch {
+          window.location.href = '/?boot=1';
+        }
+      }
+    }
+  }
+
+  function escapeHtml(text: string): string {
+    return text
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function syncActiveCommandRow(withSound = false) {
+    const listWrap = document.getElementById('cmd-results-wrap');
+    const listEl = document.getElementById('cmd-results');
+    if (!listEl) return;
+
+    const rows = [...listEl.querySelectorAll<HTMLButtonElement>('[data-cmd-idx]')];
+    let activeBtn: HTMLButtonElement | null = null;
+
+    rows.forEach((btn, idx) => {
+      const isActive = idx === activeIndex;
+      btn.dataset.cmdActive = String(isActive);
+      const badge = btn.querySelector<HTMLElement>('[data-cmd-badge]');
+      const enterHint = btn.querySelector<HTMLElement>('[data-cmd-enter]');
+
+      if (badge) {
+        badge.classList.toggle('text-ink', isActive);
+        badge.classList.toggle('font-medium', isActive);
+        badge.classList.toggle('text-faint', !isActive);
+      }
+      if (enterHint) {
+        enterHint.classList.toggle('opacity-100', isActive);
+        enterHint.classList.toggle('opacity-0', !isActive);
+      }
+      if (isActive) activeBtn = btn;
+    });
+
+    if (activeBtn) {
+      (activeBtn as HTMLButtonElement).scrollIntoView({ block: 'nearest' });
+      listWrap?.dispatchEvent(new CustomEvent('caliper:sync', { detail: { item: activeBtn } }));
+    } else {
+      listWrap?.dispatchEvent(new CustomEvent('caliper:hide'));
+    }
+
+    if (withSound) playSound('tick');
+  }
+
+  function renderResults(items: SearchItem[]) {
+    const listWrap = document.getElementById('cmd-results-wrap');
+    const listEl = document.getElementById('cmd-results');
+    const countEl = document.getElementById('cmd-count');
+    if (!listEl || !countEl) return;
+
+    currentItems = items;
+    if (activeIndex >= items.length) activeIndex = 0;
+    countEl.textContent = `${items.length} ${items.length === 1 ? 'ITEM' : 'ITEMS'}`;
+
+    if (items.length === 0) {
+      listEl.innerHTML =
+        '<li class="px-4 py-10 text-center font-mono text-xs text-muted">未找到匹配的档案或指令</li>';
+      listWrap?.dispatchEvent(new CustomEvent('caliper:hide'));
+      return;
+    }
+
+    listEl.innerHTML = items
+      .map((item, idx) => {
+        const isActive = idx === activeIndex;
+        const safeBadge = escapeHtml(item.badge);
+        const safeTitle = escapeHtml(item.title);
+        const safeSub = item.subtitle ? escapeHtml(item.subtitle) : '';
+        return `
+          <li>
+            <button
+              type="button"
+              data-cmd-idx="${idx}"
+              data-hover-pill-item
+              data-cmd-active="${isActive}"
+              class="w-full text-left px-4 py-2.5 flex items-center justify-between gap-3 transition-colors cursor-pointer"
+            >
+              <div class="flex items-baseline gap-3 min-w-0">
+                <span data-cmd-badge class="w-11 shrink-0 font-mono text-[10px] tracking-[0.1em] uppercase transition-colors ${
+                  isActive ? 'text-ink font-medium' : 'text-faint'
+                }">${safeBadge}</span>
+                <div class="min-w-0">
+                  <div class="text-[13.5px] font-medium text-ink truncate">${safeTitle}</div>
+                  ${safeSub ? `<div class="text-[12px] text-muted truncate mt-0.5">${safeSub}</div>` : ''}
+                </div>
+              </div>
+              <span data-cmd-enter class="font-mono text-[11px] text-muted shrink-0 transition-opacity ${
+                isActive ? 'opacity-100' : 'opacity-0'
+              }" aria-hidden="true">↵</span>
+            </button>
+          </li>
+        `;
+      })
+      .join('');
+
+    listEl.querySelectorAll<HTMLButtonElement>('[data-cmd-idx]').forEach((btn) => {
+      const idx = Number(btn.dataset.cmdIdx);
+      btn.addEventListener('pointerenter', () => {
+        if (activeIndex !== idx) {
+          activeIndex = idx;
+          syncActiveCommandRow(false);
+        }
+      });
+      btn.addEventListener('click', () => {
+        executeItem(currentItems[idx]);
+      });
+    });
+
+    requestAnimationFrame(() => syncActiveCommandRow(false));
+  }
+
+  function executeItem(item?: SearchItem) {
+    if (!item) return;
+    if (item.type === 'action' && item.actionId) {
+      const opener = item.actionId === 'open-boot-deck' ? lastFocusedEl : null;
+      closePalette(item.actionId !== 'open-boot-deck');
+      runAction(item.actionId, opener);
+      return;
+    }
+    if (item.url) {
+      playSound('click');
+      closePalette(false);
+      const targetUrl = item.url;
+      if (/^https?:\/\//i.test(targetUrl)) {
+        window.open(targetUrl, '_blank', 'noopener,noreferrer');
+        return;
+      }
+      try {
+        navigate(targetUrl);
+      } catch {
+        window.location.href = targetUrl;
+      }
+    }
+  }
+
+  async function openPalette() {
+    const modal = document.getElementById('cmd-palette');
+    const input = document.getElementById('cmd-input') as HTMLInputElement | null;
+    if (!modal || !input) return;
+
+    if (closeTimer) {
+      window.clearTimeout(closeTimer);
+      closeTimer = null;
+    }
+
+    if (modal.classList.contains('hidden')) {
+      const active = document.activeElement;
+      if (active instanceof HTMLElement && !modal.contains(active)) {
+        lastFocusedEl = active;
+      }
+    }
+
+    const seq = ++openSeq;
+    searchSeq++;
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+    activeIndex = 0;
+    input.value = '';
+
+    if (cachedIndex) {
+      renderResults(cachedIndex.slice(0, 14));
+    } else {
+      const listEl = document.getElementById('cmd-results');
+      const countEl = document.getElementById('cmd-count');
+      if (listEl) {
+        listEl.innerHTML =
+          '<li class="px-4 py-10 text-center font-mono text-xs text-muted">正在加载索引…</li>';
+      }
+      if (countEl) countEl.textContent = 'LOADING';
+    }
+
+    requestAnimationFrame(() => {
+      if (seq !== openSeq || modal.classList.contains('hidden')) return;
+      modal.classList.add('is-open');
+      input.focus();
+      if (cachedIndex) syncActiveCommandRow(false);
+    });
+
+    const all = await loadSearchIndex();
+    if (seq !== openSeq || modal.classList.contains('hidden')) return;
+    const q = input.value.trim().toLowerCase();
+    renderResults(filterItems(all, q));
+  }
+
+  function closePalette(restoreFocus = true) {
+    const modal = document.getElementById('cmd-palette');
+    if (!modal || modal.classList.contains('hidden')) return;
+    openSeq++;
+    searchSeq++;
+    modal.classList.remove('is-open');
+
+    const prevFocus = restoreFocus ? lastFocusedEl : null;
+    lastFocusedEl = null;
+
+    const finalizeHide = () => {
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      if (prevFocus && prevFocus.isConnected) {
+        prevFocus.focus({ preventScroll: true });
+      }
+    };
+
+    if (prefersReducedMotion()) {
+      finalizeHide();
+      return;
+    }
+
+    if (closeTimer) window.clearTimeout(closeTimer);
+    closeTimer = window.setTimeout(() => {
+      closeTimer = null;
+      finalizeHide();
+    }, 175);
+  }
+
+  function bindPalette() {
+    const modal = document.getElementById('cmd-palette');
+    const input = document.getElementById('cmd-input') as HTMLInputElement | null;
+    const closeBtn = document.getElementById('cmd-close');
+    if (!modal || !input || !closeBtn) return;
+
+    if (!modal.dataset.bound) {
+      modal.dataset.bound = '1';
+      modal.addEventListener('click', (e) => {
+        if (e.target === modal) closePalette();
+      });
+      closeBtn.addEventListener('click', () => {
+        playSound('click');
+        closePalette();
+      });
+      input.addEventListener('input', async () => {
+        const q = input.value.trim().toLowerCase();
+        const seq = ++searchSeq;
+        const all = await loadSearchIndex();
+        if (seq !== searchSeq || modal.classList.contains('hidden')) return;
+        activeIndex = 0;
+        renderResults(filterItems(all, q));
+      });
+      input.addEventListener('keydown', (e) => {
+        // Keep legacy keyCode 229 IME guard per MDN for CJK candidate confirmation
+        if (e.isComposing || e.key === 'Process' || e.keyCode === 229) return;
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          if (currentItems.length > 0) {
+            activeIndex = (activeIndex + 1) % currentItems.length;
+            syncActiveCommandRow(true);
+          }
+        } else if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          if (currentItems.length > 0) {
+            activeIndex = (activeIndex - 1 + currentItems.length) % currentItems.length;
+            syncActiveCommandRow(true);
+          }
+        } else if (e.key === 'Enter') {
+          e.preventDefault();
+          executeItem(currentItems[activeIndex]);
+        } else if (e.key === 'Escape') {
+          e.preventDefault();
+          closePalette();
+        }
+      });
+    }
+  }
+
+  if (!(window as unknown as { __paletteKeysBound?: boolean }).__paletteKeysBound) {
+    (window as unknown as { __paletteKeysBound?: boolean }).__paletteKeysBound = true;
+    const isZoomModalOpen = () =>
+      document.getElementById('hh-screen-zoom-modal')?.dataset.open === 'true';
+
+    window.addEventListener('keydown', (e) => {
+      // Keep legacy keyCode 229 IME guard per MDN for CJK candidate confirmation
+      if (e.isComposing || e.key === 'Process' || e.keyCode === 229) return;
+      const modal = document.getElementById('cmd-palette');
+      const isOpen = Boolean(modal && !modal.classList.contains('hidden'));
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        if (isZoomModalOpen()) return;
+        if (isOpen) {
+          closePalette();
+        } else {
+          playSound('click');
+          openPalette();
+        }
+      } else if (e.key === 'Tab' && isOpen && modal) {
+        trapPaletteFocus(e, modal);
+      } else if (e.key === 'Escape' && isOpen) {
+        if (e.defaultPrevented) return;
+        e.preventDefault();
+        closePalette();
+      }
+    });
+    window.addEventListener('archive:open-palette', () => {
+      if (isZoomModalOpen()) return;
+      openPalette();
+    });
+    document.addEventListener('astro:before-swap', () => {
+      openSeq++;
+      searchSeq++;
+      lastFocusedEl = null;
+      if (closeTimer) {
+        window.clearTimeout(closeTimer);
+        closeTimer = null;
+      }
+      const modal = document.getElementById('cmd-palette');
+      if (modal) {
+        modal.classList.remove('is-open', 'flex');
+        modal.classList.add('hidden');
+      }
+    });
+    document.addEventListener('astro:page-load', bindPalette);
+  }
+
+  if (document.readyState !== 'loading') {
+    bindPalette();
+  }
+</script>

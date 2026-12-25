@@ -1,0 +1,65 @@
+---
+title: "确定性状态机与界面并发治理"
+subtitle: "告别布尔标志位爆炸：用显式转移表与判别联合收束异步竞态"
+trackId: "DOC. 05"
+side: "A"
+category: "systems"
+series: "界面工程底层"
+seriesOrder: 1
+pubDate: 2026-11-18
+readingMinutes: 14
+tags: ["State Machine", "TypeScript", "Concurrency", "Architecture"]
+summary: "当页面同时存在请求重入、乐观更新、取消与错误恢复时，堆叠布尔标志位必然失控。本文从工程实践拆解如何用显式状态机把不可能状态从类型层直接抹除。"
+counterStamp: "0428"
+featured: true
+draft: false
+---
+import Callout from '@/components/mdx/Callout.astro';
+import MarginNote from '@/components/mdx/MarginNote.astro';
+import StateMachineLab from '@/components/mdx/StateMachineLab.astro';
+
+一个看似简单的播放器或表单，在业务上线三个月后往往会长出四五个布尔状态：`isLoading`、`isPlaying`、`hasError`、`isRetrying`、`isDirty`。
+
+只要有 <em>n</em> 个相互独立的布尔变量，系统就会在理论上暴露出 <code>2<sup>n</sup></code> 种组合状态，而其中超过一半在产品逻辑里根本不该存在。<MarginNote id="1">例如 <code>isLoading === true</code> 与 <code>hasError === true</code> 同时成立时，界面究竟该展示骨架屏还是错误弹窗？这种灰区往往是线上偶发 Bug 的温床。</MarginNote>
+
+<Callout type="principle" title="核心判断">
+好的界面工程不是在出错后用更多 <code>if/else</code> 补丁堵漏洞，而是先在数据建模层把“不可能的状态”变成无法表达的类型。
+</Callout>
+
+## 从布尔标志位到判别联合类型
+
+以磁带走带台为例，与其维护散落的布尔值，不如直接把整个走带引擎收敛为互斥的 **判别联合（Discriminated Union）**：
+
+```ts
+type DeckState =
+  | { status: 'IDLE'; trackId: string | null }
+  | { status: 'LOADING'; trackId: string; abortController: AbortController }
+  | { status: 'PLAYING'; trackId: string; positionSec: number }
+  | { status: 'ERROR'; trackId: string; reason: string };
+```
+
+在这个模型里，`abortController` 只存在于 `LOADING` 阶段，`reason` 只存在于 `ERROR` 阶段。TypeScript 的控制流窄化会强迫你在渲染与分支处理时给出完全穷尽的逻辑，编译器直接替你做完一半状态审计。
+
+## 用显式转移表约束异步重入
+
+真实世界里最棘手的不是静态展示，而是**用户手速比网络请求更快**。比如用户在加载 `A01` 的中途切到了 `B01`，如果旧请求晚 200ms 才返回，直接 `setState` 就会把界面覆盖回旧曲目。
+
+显式状态转移（Transition Function）要求每个动作都携带“期望前提”：只有当前处于 `LOADING` 且 `trackId` 与响应匹配的事件才能触发 `RESOLVE`，其余一律视为过期回执并安全丢弃。
+
+<StateMachineLab />
+
+你可以在上面的演练台试试：当处于 `IDLE` 时直接点 `RESOLVE()`，或者在 `LOADING` 时点 `STOP()`，转移表都会直接拦截非法事件。<MarginNote id="2">这种“拒绝非法转移”而非静默覆盖的行为，正是有限状态机在复杂交互中保持可预测性的根基。</MarginNote>
+
+## 落地时的三条工程边界
+
+| 维度 | 自由布尔标志 | 显式有限状态机 |
+| :--- | :--- | :--- |
+| 状态组合数量 | <code>2<sup>n</sup></code>（随需求指数膨胀） | 显式枚举 <em>k</em> 种合法节点 |
+| 异步竞态处理 | 依赖散落各处的清理标志 | 由当前态与事件配对天然免疫 |
+| 调试与回放 | 难以复现历史路径 | 只需记录 `(state, event)` 序列 |
+
+<Callout type="tip" title="什么时候不需要重型状态机库">
+如果组件只有 4～6 个核心状态，根本不需要引入几百 KB 的重型框架。一个 40 行的纯函数 `transition(state, event)` 配合 TypeScript `never` 穷尽检查，就已经能提供 90% 的确定性收益。
+</Callout>
+
+把状态转移收口进纯函数后，单元测试甚至不需要挂载任何 DOM——只要把一串事件数组喂给 `reduce(transition, initialState)`，就能把最刁钻的并发竞态彻底锁死。

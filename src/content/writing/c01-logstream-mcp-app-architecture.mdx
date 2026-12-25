@@ -1,0 +1,103 @@
+---
+title: "LogStream 工程实践：基于 MCP App 的低打断视频伴侣与省 Token 架构"
+subtitle: "从伪装 Build Logs 的侧边栏播放器，演进到 0-Token 非阻塞打点、字幕压缩与 Agent 协同工具"
+trackId: "DOC. 11"
+side: "A"
+category: "ai"
+series: "AI 应用工程"
+seriesOrder: 1
+pubDate: 2026-12-22
+readingMinutes: 12
+tags: ["MCP App", "TypeScript", "Context Engineering", "Antigravity"]
+summary: "拆解 LogStream (antigravity-moyu-bili) v1.0.0 的工程设计：如何用 MCP App 侧边栏、P 键 0-Token 自适应整句字幕窗、30 秒字幕压缩与按需抓帧，把视频学习无缝接入 AI 编程工作流。"
+cover: "/images/projects/logstream/showcase-overview.png"
+coverAlt: "LogStream 在 Antigravity 侧边栏中的主界面与字幕总结视图"
+counterStamp: "0812"
+featured: true
+draft: false
+---
+import Callout from '@/components/mdx/Callout.astro';
+import MarginNote from '@/components/mdx/MarginNote.astro';
+
+在编辑器里看技术课程或系统设计视频时，浏览器画中画往往带来两个割裂问题：**画面遮挡代码**，以及**遇到听不懂的概念必须暂停、切窗口、倒带、再粘贴字幕给 AI**。为了把「看视频」和「查概念 / 记笔记」压缩进同一条开发动线，我基于 Antigravity 原生 MCP App（`ui://` 与 `aux_pane`）开发了 [LogStream (`antigravity-moyu-bili`)](https://github.com/KIANAttt/antigravity-moyu-bili) v1.0.0。
+
+<figure class="prose-figure my-6">
+  <img
+    src="/images/projects/logstream/showcase-overview.png"
+    alt="LogStream 在 Antigravity 侧边栏中的紧凑播放、字幕流与 AI 总结界面"
+    loading="lazy"
+    decoding="async"
+  />
+  <figcaption class="prose-figcaption">LogStream 侧边栏紧凑播放与一键 [sum] / [notes] / [copy] AI 提炼流程</figcaption>
+</figure>
+
+## 整体链路：单文件 UI + `stdio` MCP + 本地 Range 代理
+
+LogStream 没有依赖 Docker 或额外 API Key，整体由三段轻量化进程协作完成：
+
+1. **侧边栏 UI (`dist/app.html`)**：通过 esbuild 打包的单文件 MCP App，挂载在 Antigravity 的 `aux_pane` 中，通过 `postMessage` / `sendMessage` 与宿主 Agent 通信。
+2. **MCP 服务 (`logstream-mcp`, `stdio`)**：负责 Bilibili WBI 接口封装、自适应字幕窗口截取、打点持久化，以及向 UI 提供 24 个 `app_*` 内部工具。
+3. **本地媒体代理 (`127.0.0.1`)**：带 Token 校验与自定义 Header 的 HTTP 流式代理，处理 `Range GET/HEAD` 206 分片与 CORS，兼容 1080P DASH 与降级回退。
+
+```text
+Antigravity Side Pane (aux_pane, ui://)
+   ├── postMessage / sendMessage ──> Antigravity Host Agent (Mermaid / Notes / Code)
+   ├── 24 app_* tools ─────────────> logstream-mcp (stdio) ──> Bilibili Web APIs
+   └── Range GET/HEAD + CORS ──────> 127.0.0.1 Media Proxy ──> Video / Audio Stream
+```
+
+## 核心设计一：0-Token 非阻塞 `P` 键打点
+
+边听边记最怕打断节奏。因此 LogStream 把「捕获盲区」和「AI 解释」做了物理拆解：<MarginNote id="1">本地存储全部落在 `${PLUGIN_DATA}`：扫码 Cookie（`session.json`）使用 POSIX `0o600` 权限，打点记录写入 `pins.json`，静默原帧保存在 `frames/`，并在 `[cfg]` 里提供两步确认的 `clear local data` 一键清理。</MarginNote>
+
+- **不暂停捕获**：观看中遇到卡壳概念（比如 `RAG`），直接按 `P`（或 `Shift + P` 弹出不暂停的行内短标签框，回车保存、`Esc` 取消）。
+- **自适应 60s 整句语义窗**：服务端以当前播放时刻 `t` 为锚点，截取 `[t - 45s, t + 15s]` 区间，并自动向前后吸附补全到完整句界，避免 AI 收到被截断的半句话。
+- **懒存 720px 原帧 JPEG**：打点同时在本地静默保存一帧 720px JPEG 备用，**不把 base64 图片塞进对话上下文**，整个打点动作严格消耗 **0 Token**。
+
+## 核心设计二：把 Token 花在真正需要推理的地方
+
+对于日常订阅 Plus / Pro 的开发者，把一份一小时视频的碎时间戳原封不动丢给模型既昂贵又充满噪声。LogStream 在三个阶段控制上下文体积：
+
+| 阶段 | 工程处理 | Token 消耗 |
+| :--- | :--- | :--- |
+| **边看边按 `P` 打点** | 纯本地截取自适应整句窗 + 静默保存 720px JPEG 原帧（不发 base64） | **0 Token** |
+| **字幕 30s 合并降噪** | 发给 AI 前将碎时间戳合并成 30 秒自然段 | **输入 Token 降低约 40%–50%** |
+| **批处理 + 按需读帧** | 1 条消息同时生成带 `📌` 标记的 Mermaid 全局导图与 `[[概念双链]]` Pin 深挖卡片；有字幕默认不传图，单点 `dig` 仅发送约 60s 切片 | **1 次对话 / 单点约 800 tokens** |
+
+<Callout type="principle" title="为什么只向模型暴露 2 个工具？">
+侧边栏 UI 内部调用了 24 个 `app_*` 工具来维持搜索、收藏、历史与播放器状态，但**模型可见的工具只有 `get_logstream_context` 与 `get_pin_detail`**。收窄工具面能显著降低 Agent 误调用的概率，也避免工具定义本身挤占系统提示词预算。
+</Callout>
+
+当你在主对话里直接提问*「把我在 LogStream 里 Pin 的第 2 个点讲透，顺便结合左边项目举个例子」*时，Agent 会先调用 `get_logstream_context` 获知当前视频、进度和 Pin 列表，再按需调用 `get_pin_detail` 拉取对应整句切片——只在无字幕或显式需要观察画面时才读取 `framePath` 截图。
+
+## 隐身滤镜、纯音频心跳与多皮肤老板键
+
+作为侧边栏伴侣，LogStream 默认保持清晰原画，同时保留了几套面向专注（和办公环境）的轻量切换能力：
+
+- **`S` 键 `[stealth]` 隐身滤镜**：按需压暗、降低饱和度，支持移出侧边栏自动变暗与单色纯文字热评（无头像）。
+- **`A` 键 `[audio]` 纯音频模式**：隐藏视频画面，仅显示动态终端心跳日志与可点击跳转的 `SUBS` 字幕流。
+- **`Esc` / `` ` `` / 双击顶栏老板键**：立即暂停并静音，切换为滚动的假日志界面，按 `1` / `2` / `3` 可在 **`Build Logs` / `K8s Pod Logs` / `Git Diff`** 三套皮肤间实时切换。
+
+<figure class="prose-figure my-6">
+  <img
+    src="/images/projects/logstream/showcase-stealth-modes.png"
+    alt="LogStream 纯音频心跳模式、可跳转字幕流、隐身调优与极简热评"
+    loading="lazy"
+    decoding="async"
+  />
+  <figcaption class="prose-figcaption">纯音频心跳 [audio]、可跳转字幕流 SUBS、隐身调优 [cfg] 与单色纯文字热评 CMTS</figcaption>
+</figure>
+
+<figure class="prose-figure my-6">
+  <img
+    src="/images/projects/logstream/showcase-boss-skins.png"
+    alt="LogStream 三套动态老板键皮肤：Build Logs、K8s Pod Logs 与 Git Diff"
+    loading="lazy"
+    decoding="async"
+  />
+  <figcaption class="prose-figcaption">老板键三套实时终端伪装皮肤（Esc 瞬间静音暂停，1 / 2 / 3 切换）</figcaption>
+</figure>
+
+## 后续演进方向
+
+`v1.0.0` 已打通类型检查、`esbuild` 单文件打包、离线测试（自适应窗口、Pin 懒存原帧、Storage `0o600`、Proxy 与 MCP 协议）及 CI 发布流。接下来规划在 `v1.1.0` 复用 `MediaProxy` 的自定义 Header 能力，接入 **Podcast 播客源（RSS + Show Notes + 仅针对 Pin 区间做局部 ASR 转写）**，让同一套「低打断捕获 → 开放 Agent 消化」模型覆盖更多长内容形态。

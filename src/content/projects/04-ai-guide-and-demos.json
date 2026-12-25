@@ -1,0 +1,14 @@
+{
+  "vol": "VOL. 04",
+  "title": "AI Guide & Demos",
+  "tagline": "大模型入门指南、代码游乐场与课程中文镜像",
+  "description": "整理从 API 调用到本地部署微调的教程与演示代码，提供 Kaggle/Colab 在线版本及李宏毅 2024 生成式 AI 导论中文镜像。",
+  "category": "AI / LEARNING",
+  "status": "SHIPPED",
+  "year": "2025",
+  "stack": ["Python", "LLM", "Jupyter", "Colab"],
+  "artwork": "llm-pipeline",
+  "repoUrl": "https://github.com/KIANAttt/AI-Guide-and-Demos-zh_CN",
+  "featured": false,
+  "order": 4
+}

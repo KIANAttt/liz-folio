@@ -1,0 +1,198 @@
+---
+import { SITE } from '@/config/site';
+---
+
+<aside
+  id="site-tape-dock"
+  class="site-tape-dock"
+  inert
+  data-visible="false"
+  data-playing="false"
+  aria-label="背景磁带微控条"
+  transition:persist="site-tape-dock"
+>
+  <div class="tape-strip">
+    <button
+      type="button"
+      data-dock-toggle
+      class="tape-strip-play"
+      aria-label="播放或暂停磁带"
+      title="播放 / 暂停"
+    >
+      <span class="tape-strip-dot" aria-hidden="true"></span>
+      <svg data-dock-icon-play viewBox="0 0 12 12" class="w-[11px] h-[11px]" fill="currentColor" aria-hidden="true">
+        <path d="M3.2 2.1 9.5 6l-6.3 3.9Z" />
+      </svg>
+      <svg data-dock-icon-pause viewBox="0 0 12 12" class="w-[11px] h-[11px] hidden" fill="currentColor" aria-hidden="true">
+        <rect x="2.6" y="2.2" width="2.3" height="7.6" rx="0.5" />
+        <rect x="7.1" y="2.2" width="2.3" height="7.6" rx="0.5" />
+      </svg>
+    </button>
+
+    <div class="tape-strip-meta" aria-live="polite">
+      <span data-dock-code class="tape-strip-code">{SITE.tapeTracks[0]?.code || 'T01'}</span>
+      <span class="tape-strip-sep" aria-hidden="true">·</span>
+      <span data-dock-title class="tape-strip-title">{SITE.tapeTracks[0]?.title || 'TAPE 07'}</span>
+    </div>
+
+    <span class="tape-strip-divider" aria-hidden="true"></span>
+
+    <div class="tape-strip-actions">
+      <button type="button" data-dock-prev class="tape-strip-btn" aria-label="上一首磁带" title="上一首">
+        <svg viewBox="0 0 12 12" class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M8.5 2.5 5 6l3.5 3.5" />
+          <path d="M3 2.5v7" />
+        </svg>
+      </button>
+      <button type="button" data-dock-next class="tape-strip-btn" aria-label="下一首磁带" title="下一首">
+        <svg viewBox="0 0 12 12" class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3.5 2.5 7 6l-3.5 3.5" />
+          <path d="M9 2.5v7" />
+        </svg>
+      </button>
+      <button
+        type="button"
+        data-dock-close
+        class="tape-strip-btn tape-strip-btn--close"
+        aria-label="停止播放并收起"
+        title="停止并收起"
+      >
+        <svg viewBox="0 0 12 12" class="w-[11px] h-[11px]" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" aria-hidden="true">
+          <path d="M3 3l6 6M9 3l-6 6" />
+        </svg>
+      </button>
+    </div>
+
+    <span class="tape-strip-progress" aria-hidden="true">
+      <span data-dock-fill class="tape-strip-progress-fill" style="transform: scaleX(0);"></span>
+    </span>
+  </div>
+</aside>
+
+<script>
+  import { playSound } from '@/lib/sound';
+  import { getTapePlayer, type TapePlayerState } from '@/lib/tape-player';
+
+  function initSiteTapeDock() {
+    const dock = document.getElementById('site-tape-dock');
+    if (!dock || dock.dataset.wired === 'true') return;
+    dock.dataset.wired = 'true';
+
+    const toggleBtn = dock.querySelector<HTMLButtonElement>('[data-dock-toggle]');
+    const playIcon = dock.querySelector<SVGElement>('[data-dock-icon-play]');
+    const pauseIcon = dock.querySelector<SVGElement>('[data-dock-icon-pause]');
+    const codeEl = dock.querySelector<HTMLElement>('[data-dock-code]');
+    const titleEl = dock.querySelector<HTMLElement>('[data-dock-title]');
+    const fillEl = dock.querySelector<HTMLElement>('[data-dock-fill]');
+    const prevBtn = dock.querySelector<HTMLButtonElement>('[data-dock-prev]');
+    const nextBtn = dock.querySelector<HTMLButtonElement>('[data-dock-next]');
+    const closeBtn = dock.querySelector<HTMLButtonElement>('[data-dock-close]');
+
+    const tape = getTapePlayer();
+
+    let keepWhilePaused = false;
+    let lastTrackId = '';
+    let bootMo: MutationObserver | null = null;
+
+    const isBootOpen = (): boolean => {
+      const boot = document.getElementById('boot-deck-overlay');
+      return Boolean(boot && !boot.classList.contains('hidden'));
+    };
+
+    const syncVisibility = (playing: boolean) => {
+      const shouldShow = !isBootOpen() && (playing || keepWhilePaused);
+      dock.inert = !shouldShow;
+      const next = String(shouldShow);
+      if (dock.dataset.visible !== next) {
+        dock.dataset.visible = next;
+      }
+    };
+
+    const render = (audio: TapePlayerState) => {
+      if (audio.playing) {
+        keepWhilePaused = false;
+      }
+      dock.dataset.playing = String(audio.playing);
+      playIcon?.classList.toggle('hidden', audio.playing);
+      pauseIcon?.classList.toggle('hidden', !audio.playing);
+      toggleBtn?.setAttribute('aria-label', audio.playing ? '暂停磁带' : '播放磁带');
+
+      if (audio.track.id !== lastTrackId) {
+        lastTrackId = audio.track.id;
+        if (codeEl) codeEl.textContent = audio.track.code;
+        if (titleEl) titleEl.textContent = audio.track.title;
+      }
+
+      const ratio = Math.max(0, Math.min(1, audio.progress));
+      if (fillEl) fillEl.style.transform = `scaleX(${ratio.toFixed(4)})`;
+
+      syncVisibility(audio.playing);
+    };
+
+    const observeBootOverlay = () => {
+      bootMo?.disconnect();
+      bootMo = null;
+      const boot = document.getElementById('boot-deck-overlay');
+      if (boot && typeof MutationObserver !== 'undefined') {
+        bootMo = new MutationObserver(() => syncVisibility(tape.getState().playing));
+        bootMo.observe(boot, { attributes: true, attributeFilter: ['class'] });
+      }
+      syncVisibility(tape.getState().playing);
+    };
+
+    toggleBtn?.addEventListener('click', () => {
+      const isPlaying = tape.getState().playing;
+      if (isPlaying) {
+        keepWhilePaused = true;
+        tape.pause();
+      } else {
+        void tape.play();
+      }
+      playSound('click');
+    });
+
+    prevBtn?.addEventListener('click', () => {
+      keepWhilePaused = true;
+      tape.prev();
+      playSound('tick');
+    });
+
+    nextBtn?.addEventListener('click', () => {
+      keepWhilePaused = true;
+      tape.next();
+      playSound('tick');
+    });
+
+    closeBtn?.addEventListener('click', () => {
+      keepWhilePaused = false;
+      tape.pause();
+      syncVisibility(false);
+      playSound('tick');
+    });
+
+    window.addEventListener('archive:tape-active', () => {
+      keepWhilePaused = true;
+      render(tape.getState());
+    });
+
+    tape.subscribe((audio) => render(audio));
+
+    document.addEventListener('astro:before-swap', () => {
+      bootMo?.disconnect();
+      bootMo = null;
+    });
+    document.addEventListener('astro:page-load', () => {
+      observeBootOverlay();
+      render(tape.getState());
+    });
+
+    observeBootOverlay();
+    render(tape.getState());
+  }
+
+  if (document.readyState !== 'loading') {
+    initSiteTapeDock();
+  } else {
+    document.addEventListener('DOMContentLoaded', initSiteTapeDock, { once: true });
+  }
+</script>

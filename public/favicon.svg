@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
+  <defs>
+    <clipPath id="seal-clip">
+      <rect x="1" y="1" width="30" height="30" rx="5.5" />
+    </clipPath>
+  </defs>
+  <g clip-path="url(#seal-clip)">
+    <g transform="translate(1 1) scale(0.3)">
+      <rect x="0" y="0" width="100" height="100" fill="#111315" />
+      <path d="M 17 0 V 53 L 30 66 H 46 V 51 H 35 V 0 Z" fill="#F2F4F6" />
+      <path d="M 53 100 V 44 C 53 27 64 17 82 17 H 84 V 33 H 81 C 74 33 70 36 70 43 V 51 H 83 V 66 H 70 V 100 Z" fill="#F2F4F6" />
+      <rect x="88" y="17" width="12" height="16" fill="#E05320" />
+    </g>
+  </g>
+  <rect x="1" y="1" width="30" height="30" rx="5.5" stroke="#2D323A" stroke-opacity="0.45" stroke-width="0.9" />
+</svg>

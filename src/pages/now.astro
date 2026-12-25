@@ -1,0 +1,76 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { SITE } from '@/config/site';
+import { TELEMETRY } from '@/data/telemetry';
+---
+
+<BaseLayout title={`NOW // ${SITE.brand}`} description="近期在构建、阅读与思考的技术笔记。" noindex>
+  <!-- Quiet Top Utility Strip -->
+  <div class="border-b border-hairline/75 bg-transparent">
+    <div class="max-w-[960px] mx-auto px-4 sm:px-8 py-2.5 flex flex-wrap items-center justify-between gap-2 font-mono text-xs">
+      <div class="flex items-center gap-1.5 text-muted">
+        <a href="/about" class="ui-btn ui-btn--sm ui-btn--ghost ui-btn--mono -ml-2">← ABOUT</a>
+        <span class="text-hairline" aria-hidden="true">/</span>
+        <a href="/daily" class="ui-btn ui-btn--sm ui-btn--ghost ui-btn--mono">DAILY</a>
+      </div>
+      <div class="text-muted tabular-nums text-[11px] tracking-[0.06em]">
+        {SITE.coords.region} · {SITE.coords.short}
+      </div>
+    </div>
+  </div>
+
+  <div class="max-w-[960px] mx-auto px-4 sm:px-8">
+    <section class="ui-page-header" data-reveal="instant">
+      <div class="ui-kicker mb-3">
+        <span class="ui-kicker-dot" aria-hidden="true"></span>
+        <span>NOW · {SITE.coords.tz}</span>
+      </div>
+      <h1 class="ui-page-title">最近在做什么</h1>
+      <p class="ui-page-lead mt-3">
+        参考 Derek Sivers 的 /now 页面传统，记录当前阶段的工作重心、学习主线与在读书目。
+      </p>
+
+      <!-- Telemetry Status Grid -->
+      <div class="mt-7 ui-card overflow-hidden grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-hairline/70 font-mono text-xs">
+        <div class="p-4 sm:p-5 space-y-1.5">
+          <div class="text-[10px] tracking-[0.12em] text-muted">COORDINATES</div>
+          <div class="text-ink font-medium tabular-nums">{SITE.coords.short}</div>
+        </div>
+        <div class="p-4 sm:p-5 space-y-1.5">
+          <div class="text-[10px] tracking-[0.12em] text-muted">REGION</div>
+          <div class="text-ink font-medium">{SITE.coords.region}</div>
+        </div>
+        <div class="p-4 sm:p-5 space-y-1.5">
+          <div class="text-[10px] tracking-[0.12em] text-muted">AUDIO REF</div>
+          <div class="text-ink font-medium truncate">{TELEMETRY.listening.nowPlaying}</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="divide-y divide-hairline/75 pb-14 sm:pb-16 bg-transparent">
+      <div class="py-9 grid grid-cols-1 md:grid-cols-[200px_1fr] gap-4 md:gap-8" data-reveal>
+        <div class="ui-section-title pt-1">01 · BUILDING</div>
+        <div class="space-y-2.5 text-[14.5px] text-ink-secondary leading-[1.76] max-w-[64ch]">
+          <p class="text-ink font-semibold">{TELEMETRY.nowStatus.focus}</p>
+          <p>持续打磨业务系统开发、MCP App 侧边栏效率工具（LogStream / Bilibili MindPin）以及个人站点 Liz Folio 的长期内容沉淀与排版精修。</p>
+        </div>
+      </div>
+
+      <div class="py-9 grid grid-cols-1 md:grid-cols-[200px_1fr] gap-4 md:gap-8" data-reveal>
+        <div class="ui-section-title pt-1">02 · EXPLORING</div>
+        <div class="space-y-2.5 text-[14.5px] text-ink-secondary leading-[1.76] max-w-[64ch]">
+          <p class="text-ink font-semibold">AI 应用工程化、本地知识闭环与显式状态机设计</p>
+          <p>关注多模态检索排序、Agent 上下文工程、低 Token 捕获工作流，以及如何让软件界面保持克制、清晰且高确定性。</p>
+        </div>
+      </div>
+
+      <div class="py-9 grid grid-cols-1 md:grid-cols-[200px_1fr] gap-4 md:gap-8" data-reveal>
+        <div class="ui-section-title pt-1">03 · READING</div>
+        <div class="space-y-2.5 text-[14.5px] text-ink-secondary leading-[1.76] max-w-[64ch]">
+          <p class="text-ink font-semibold">{TELEMETRY.nowStatus.reading}</p>
+          <p>同时重温《Dieter Rams: Ten Principles for Good Design》与《Grid Systems in Graphic Design》，持续校准工程与视觉的边界感。</p>
+        </div>
+      </div>
+    </section>
+  </div>
+</BaseLayout>

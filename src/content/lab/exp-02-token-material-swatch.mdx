@@ -1,0 +1,41 @@
+---
+specimenId: "EXP. 02"
+title: "阳极银铝与 907X 哑光黑双肤材质样本"
+subtitle: "三层解耦 Design Token 在阳极银铝浅色与 907X 哑光黑暗色双主题间的实时映射实验"
+kind: "material"
+status: "LIVE"
+date: 2026-12-12
+tags: ["Design Tokens", "Anodized", "CSS", "Material"]
+summary: "集中检验 Liz Folio 全站的三层视觉变量表：如何在不改写任何组件类名与 HTML 结构的前提下，在阳极氧化银白与哈苏 907X 哑光黑之间完成零闪烁切换。"
+sourceRef: "/writing/b02-design-tokens-skin-architecture"
+sourceLabel: "配套文章 B02"
+featured: true
+draft: false
+---
+import Callout from '@/components/mdx/Callout.astro';
+import TokenPreviewLab from '@/components/mdx/TokenPreviewLab.astro';
+
+同一套结构组件，在不同机身涂装下应当保持相同的光学对比度、边界锐度与键帽按压深度。这份实验标本用于在线比对 `TP-7 Silver`（浅色）与 `907X Matte Black`（暗色）双主题下的各层语义 Token 实时输出。
+
+<TokenPreviewLab />
+
+<Callout type="principle" title="工程约束">
+全站禁止在组件中硬编码色值。所有背景、发丝线框、OLED 屏显与唯一克制工程橙全部通过 `src/styles/tokens.css` 注入。
+</Callout>
+
+## 语义变量样本切片
+
+```css title="tokens-sample.css"
+:root {
+  --bg-canvas: #eaeef3;
+  --bg-surface: #fafbfc;
+  --ink-primary: #111315;
+  --accent: #e05320;
+}
+
+html.dark {
+  --bg-canvas: #0d0e10;
+  --bg-surface: #15171b;
+  --ink-primary: #eef1f5;
+}
+```

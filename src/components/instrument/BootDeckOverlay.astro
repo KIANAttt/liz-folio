@@ -1,0 +1,2001 @@
+---
+import { SITE } from '@/config/site';
+import type { ConsoleItem } from '@/lib/console-types';
+
+interface Props {
+  records: ConsoleItem[];
+  dailyItems: ConsoleItem[];
+  projectItems: ConsoleItem[];
+}
+
+const { records, dailyItems, projectItems } = Astro.props;
+const initial = records[0];
+---
+
+<!-- Cold-Boot Hardware Preloader (~2.05s -> Optical Aperture Reveal) -->
+<div
+  id="cold-boot-preloader"
+  class="cold-boot-overlay hidden"
+  data-state="idle"
+  role="status"
+  aria-live="polite"
+  aria-label="Liz Folio 系统启动画面"
+>
+  <canvas data-cold-boot-canvas class="cold-boot-canvas" aria-hidden="true"></canvas>
+
+  <div class="cold-boot-hud select-none">
+    <!-- Top Corner Markings -->
+    <div class="w-full flex items-center justify-between gap-4 font-mono text-[10px] tracking-[0.16em] text-muted">
+      <span class="inline-flex items-center gap-2">
+        <span class="w-1.5 h-1.5 rounded-full bg-accent"></span>
+        <span>Liz Folio // POST SEQUENCE</span>
+      </span>
+      <span data-cold-boot-timecode class="tabular-nums text-ink-secondary">[00:00.00]</span>
+    </div>
+
+    <!-- Center Stage: Reserve Area for 8-Blade Canvas Optical Aperture + Live Oscilloscope + Telemetry -->
+    <div class="my-auto flex flex-col items-center gap-6 px-4 text-center w-full max-w-[460px]">
+      <div class="cold-boot-stage-reserve" aria-hidden="true"></div>
+
+      <div class="space-y-1.5 font-mono">
+        <div
+          data-cold-boot-brand
+          class="text-[18px] sm:text-[21px] font-semibold tracking-[0.26em] text-ink tabular-nums"
+        >
+          Liz Folio
+        </div>
+        <div class="text-[10px] tracking-[0.18em] text-muted">
+          OPTICAL INSTRUMENT OS // FIELD-07 · {SITE.coords.short}
+        </div>
+      </div>
+
+      <!-- 4-Stage Hardware POST Checklist -->
+      <div class="cold-boot-post-grid" aria-hidden="true">
+        <div class="cold-boot-post-item" data-post-step="0" data-state="idle">
+          <span class="cold-boot-post-dot"></span>
+          <span class="cold-boot-post-label">01 OPTICS · 6×6</span>
+          <span class="cold-boot-post-status" data-post-status>WAIT</span>
+        </div>
+        <div class="cold-boot-post-item" data-post-step="1" data-state="idle">
+          <span class="cold-boot-post-dot"></span>
+          <span class="cold-boot-post-label">02 AUDIO · 48KHZ</span>
+          <span class="cold-boot-post-status" data-post-status>WAIT</span>
+        </div>
+        <div class="cold-boot-post-item" data-post-step="2" data-state="idle">
+          <span class="cold-boot-post-dot"></span>
+          <span class="cold-boot-post-label">03 ENGINE · 60FPS</span>
+          <span class="cold-boot-post-status" data-post-status>WAIT</span>
+        </div>
+        <div class="cold-boot-post-item" data-post-step="3" data-state="idle">
+          <span class="cold-boot-post-dot"></span>
+          <span class="cold-boot-post-label">04 ARCHIVE · SYNC</span>
+          <span class="cold-boot-post-status" data-post-status>WAIT</span>
+        </div>
+      </div>
+
+      <!-- Precision Progress Bar & Stage Telemetry -->
+      <div class="w-full flex flex-col items-center gap-2 pt-0.5">
+        <div class="cold-boot-bar">
+          <span data-cold-boot-fill class="cold-boot-bar-fill"></span>
+        </div>
+        <div class="w-[min(280px,78vw)] flex items-center justify-between font-mono text-[9.5px] tracking-[0.14em] text-faint">
+          <span data-cold-boot-stage>INITIALIZING</span>
+          <span data-cold-boot-pct class="tabular-nums text-ink-secondary">00%</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom Skip Cue -->
+    <div class="w-full flex items-center justify-center font-mono text-[9.5px] tracking-[0.18em] text-faint">
+      <span>CLICK OR ESC TO SKIP</span>
+    </div>
+  </div>
+</div>
+
+<div
+  id="boot-deck-overlay"
+  data-curtain-state="idle"
+  data-peeling="false"
+  class="fixed inset-0 z-50 hidden flex-col justify-between tp7-studio-backdrop boot-curtain p-3 sm:p-5 lg:p-6 overflow-y-auto"
+  role="dialog"
+  aria-modal="true"
+  aria-label="Liz Folio 待机开机控制台"
+  data-records={JSON.stringify(records)}
+  data-daily={JSON.stringify(dailyItems)}
+  data-projects={JSON.stringify(projectItems)}
+>
+  <!-- Immediate pre-paint visibility check (auto-open once per session on '/', or when forced via ?boot=1) -->
+  <script is:inline data-astro-rerun>
+    (function () {
+      try {
+        const force = new URLSearchParams(window.location.search).get('boot') === '1';
+        const seen = window.sessionStorage.getItem('field07-booted') === '1';
+        const hasHash = Boolean(window.location.hash);
+        const shouldOpen = force || (!seen && !hasHash);
+        const el = document.getElementById('boot-deck-overlay');
+        const preloader = document.getElementById('cold-boot-preloader');
+        if (el && shouldOpen) {
+          el.classList.remove('hidden');
+          el.classList.add('flex');
+          document.documentElement.style.overflow = 'hidden';
+          const reduced =
+            window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+          if (preloader && !reduced) {
+            preloader.classList.remove('hidden');
+            preloader.dataset.state = 'running';
+          }
+          window.setTimeout(function () {
+            if (window.__liz07BootReady === true) return;
+            el.classList.add('hidden');
+            el.classList.remove('flex');
+            if (preloader) {
+              preloader.classList.add('hidden');
+              preloader.dataset.state = 'done';
+            }
+            document.documentElement.style.overflow = '';
+          }, 4500);
+        }
+      } catch {}
+    })();
+  </script>
+
+  <!-- Live 60fps Kinetic Studio Backdrop Canvas -->
+  <canvas data-ambient-canvas="boot" class="boot-ambient-canvas" aria-hidden="true"></canvas>
+
+  <!-- Contracting Optical Aperture Reticle Ring -->
+  <div class="boot-iris-ring !fixed !z-[4]" aria-hidden="true"></div>
+
+  <!-- Background Layer: Giant Low-Contrast Exhibition Wall Typography -->
+  <div class="tp7-wall-watermark" aria-hidden="true">
+    <span class="tp7-wall-word">{SITE.brand}</span>
+  </div>
+
+  <!-- Full-Bleed Top Corner Markings (Leica / Swiss Exhibition Poster Style) -->
+  <div class="w-full flex items-center justify-between gap-4 font-mono text-[10.5px] tracking-[0.14em] text-muted">
+    <div class="flex items-center gap-2.5 min-w-0">
+      <span class="w-1.5 h-1.5 rounded-full bg-accent shrink-0"></span>
+      <span class="font-bold text-ink">{SITE.brand}</span>
+      <span class="hidden sm:inline text-faint">·</span>
+      <span class="hidden sm:inline truncate">{SITE.coords.short}</span>
+    </div>
+
+    <div class="flex items-center gap-4 shrink-0">
+      <button
+        type="button"
+        data-boot-theme-toggle
+        class="inline-flex items-center gap-1.5 cursor-pointer transition-colors hover:text-ink"
+        title="切换 Silver TP–7 / Black TP–7 配色"
+        aria-label="切换亮暗机身配色"
+      >
+        <span data-boot-finish="light" class="font-bold text-ink">SILVER</span>
+        <span class="text-faint">/</span>
+        <span data-boot-finish="dark" class="text-muted">BLACK</span>
+      </button>
+
+      <span class="text-hairline">|</span>
+
+      <button
+        type="button"
+        data-boot-skip
+        class="cursor-pointer text-muted hover:text-ink transition-colors font-semibold"
+        title="跳过进入主页 (ESC)"
+      >
+        SKIP [ESC]
+      </button>
+    </div>
+  </div>
+
+  <!-- Center Stage: Official TP-7 Unit + Frameless Swiss Spec Column -->
+  <div class="my-auto py-1 flex flex-col lg:flex-row items-center justify-center gap-6 lg:gap-12 max-w-[1040px] w-full mx-auto">
+    <!-- Official Silver / Black TP-7 Hardware Unit -->
+    <div id="boot-unit" class="tp7-stage-shell tp7-enter-unit sound-enabled">
+      <img
+        src="/assets/tp7/body-light.webp"
+        alt="Teenage Engineering TP-7 Silver"
+        draggable="false"
+        decoding="async"
+        class="tp7-layer-light w-full h-full object-contain pointer-events-none"
+      />
+      <img
+        src="/assets/tp7/body-dark.webp"
+        alt="Teenage Engineering TP-7 Black"
+        draggable="false"
+        decoding="async"
+        class="tp7-layer-dark w-full h-full object-contain pointer-events-none"
+      />
+
+      <!-- Official Minimal Silkscreen Markings -->
+      <span
+        class="pointer-events-none absolute font-sans text-[11px] sm:text-[13px] font-medium tracking-[-0.02em] text-ink/70"
+        style="left: 14.4%; top: 10.2%;"
+        aria-hidden="true"
+      >
+        TP–7
+      </span>
+
+      <span
+        data-rocker-mark="up"
+        class="tp7-rocker-mark pointer-events-none absolute font-mono text-[7px] sm:text-[8px] leading-none text-ink/55 flex flex-col items-center gap-0.5"
+        style="left: 11.6%; top: 20.6%;"
+        aria-hidden="true"
+      >
+        <span>▲</span>
+        <span>▲</span>
+      </span>
+
+      <span
+        data-rocker-mark="down"
+        class="tp7-rocker-mark pointer-events-none absolute font-mono text-[7px] sm:text-[8px] leading-none text-ink/55 flex items-center gap-0.5"
+        style="left: 11.4%; top: 53.6%;"
+        aria-hidden="true"
+      >
+        <span>R</span>
+        <span>◀</span>
+      </span>
+
+      <!-- Square Official [M] Badge (Orange on Silver, White-outlined on Black) -->
+      <span
+        class="tp7-memo-badge"
+        style="left: 83.6%; top: 19.9%; width: 1.95%; height: 1.34%;"
+        aria-hidden="true"
+      >
+        M
+      </span>
+
+      <!-- Official Top-Right Compact Monochrome OLED Screen (fixed size) -->
+      <div class="tp7-oled-slot font-mono">
+        <div class="flex items-center justify-between text-[8px] sm:text-[9.5px] font-bold tracking-wider leading-none">
+          <span class="text-oled-ink" data-boot-mode-label>REC</span>
+          <span class="text-oled-dim text-[7px] sm:text-[8px] whitespace-nowrap shrink-0" data-boot-pos>
+            01/{String(records.length).padStart(2, '0')}
+          </span>
+        </div>
+        <div class="flex items-center justify-between gap-1 leading-none pt-0.5 min-w-0">
+          <span
+            class="text-[7.5px] sm:text-[8.5px] font-bold tracking-normal tabular-nums whitespace-nowrap text-oled-ink"
+            data-boot-counter
+          >
+            {initial?.counter || '00.01.01'}
+          </span>
+          <span class="px-[3px] py-[1px] rounded-[1.5px] bg-oled-ink text-oled font-bold text-[6.5px] sm:text-[7px] leading-none whitespace-nowrap shrink-0" data-boot-badge>
+            {(initial?.code || 'DOC. 01').replace(/^DOC\.\s*/i, 'D').replace(/^VOL\.\s*/i, 'V').replace(/^LOG\.\s*/i, 'L').replace(/^EXP\.\s*/i, 'E')}
+          </span>
+        </div>
+      </div>
+
+      <!-- Central 89%-Width Smooth Aluminum Wheel + Tangential +45deg Vector Silkscreen -->
+      <div
+        role="slider"
+        tabindex="0"
+        aria-label="TP-7 铝制实体波轮：按住顺逆时针拨动、滚轮或点击切换记录"
+        aria-valuemin={1}
+        aria-valuemax={records.length}
+        aria-valuenow={1}
+        data-boot-wheel
+        data-boot-osd-hint="WHEEL · 顺逆时针搓盘 / 滚轮切换当前频道条目"
+        class="tp7-wheel-slot"
+        title="按住波轮顺逆时针拨动，或滚轮/点击切换条目"
+      >
+        <div data-boot-wheel-disc class="tp7-wheel-img">
+          <img
+            src="/assets/tp7/wheel-light.webp"
+            alt=""
+            draggable="false"
+            decoding="async"
+            class="tp7-layer-light w-full h-full object-contain pointer-events-none"
+          />
+          <img
+            src="/assets/tp7/wheel-dark.webp"
+            alt=""
+            draggable="false"
+            decoding="async"
+            class="tp7-layer-dark w-full h-full object-contain pointer-events-none"
+          />
+          <!-- Tangential +45deg rotating vector markings matching official TP-7 -->
+          <svg
+            viewBox="0 0 200 200"
+            class="tp7-wheel-svg-ink absolute inset-0 w-full h-full pointer-events-none"
+            fill="none"
+            aria-hidden="true"
+          >
+            <line x1="120" y1="80" x2="170" y2="30" stroke="currentColor" stroke-width="0.45" opacity="0.6" />
+            <line x1="80" y1="120" x2="30" y2="170" stroke="currentColor" stroke-width="0.45" opacity="0.6" />
+            <text
+              x="53"
+              y="62"
+              transform="rotate(45 53 62)"
+              fill="currentColor"
+              font-family="var(--font-mono)"
+              font-size="4.4"
+              font-weight="600"
+              letter-spacing="0.35"
+            >
+              96 / 24
+            </text>
+            <g transform="translate(132 140) rotate(45)">
+              <text x="0" y="0" fill="currentColor" font-family="var(--font-mono)" font-size="4.4" font-weight="600">
+                3
+              </text>
+              <circle cx="7.8" cy="-1.5" r="1.6" stroke="currentColor" stroke-width="0.52" />
+              <circle cx="10.1" cy="-1.5" r="1.6" stroke="currentColor" stroke-width="0.52" />
+              <rect x="14" y="-3.8" width="4.8" height="4.5" rx="0.5" stroke="currentColor" stroke-width="0.52" />
+              <text x="15.1" y="-0.3" fill="currentColor" font-family="var(--font-mono)" font-size="3.2" font-weight="700">
+                M
+              </text>
+            </g>
+          </svg>
+        </div>
+        <span class="tp7-wheel-specular" aria-hidden="true"></span>
+      </div>
+
+      <!-- Bottom-Left Frosted Translucent Record Lamp -->
+      <span data-boot-lamp class="tp7-rec-lamp" aria-hidden="true"></span>
+
+      <!-- Left Floating T-Rocker Hit Areas (Decoupled: Channel Up / Down) -->
+      <button
+        type="button"
+        data-boot-ch-step="-1"
+        data-boot-osd-hint="ROCKER ▲ · 切换上一频道"
+        class="tp7-hit-rocker tp7-hit-rocker--left"
+        style="left: 4.3%; top: 15.8%; width: 4.4%; height: 21.5%;"
+        title="拨杆上推：上一频道 (↑)"
+        aria-label="上一频道"
+      ></button>
+      <button
+        type="button"
+        data-boot-ch-step="1"
+        data-boot-osd-hint="ROCKER ▼ · 切换下一频道"
+        class="tp7-hit-rocker tp7-hit-rocker--left"
+        style="left: 4.3%; top: 41.2%; width: 4.4%; height: 21.5%;"
+        title="拨杆下推：下一频道 (↓)"
+        aria-label="下一频道"
+      ></button>
+
+      <!-- Right Side Memo [M] Button ONLY (Minimalist Right Edge; unlabeled bumps remain pure hardware form) -->
+      <button
+        type="button"
+        data-boot-open-current
+        data-boot-osd-hint="MEMO [M] · 直达当前选中记录"
+        class="tp7-hit-rocker"
+        style="left: 88.6%; top: 17.6%; width: 2.5%; height: 8.4%;"
+        title="右侧 M 键：直达当前选中记录"
+        aria-label="打开当前选中记录"
+      ></button>
+
+      <!-- Bottom-Right Knurled Metal Plug Tactile Easter Egg -->
+      <button
+        type="button"
+        data-boot-plug
+        data-boot-osd-hint="JACK · 滚花插头彩蛋：卡扣声波脉冲 / 播放中切下一首"
+        class="tp7-hit-plug"
+        style="left: 71.5%; top: 86.5%; width: 14.5%; height: 11.2%;"
+        title="点击滚花插头：机械卡扣脉冲 / 切下一首磁带"
+        aria-label="滚花插头交互"
+      ></button>
+
+      <!-- Bottom-Right Diagonal (+) and (-) Stepped Volume Keys -->
+      <button
+        type="button"
+        data-boot-vol-step="1"
+        data-boot-osd-hint="VOL (+) · 提高系统与磁带音量（25% 步进）"
+        class="tp7-hit-round"
+        style="left: 79.32%; top: 55.11%; width: 6.35%; height: 4.36%;"
+        title="+ 提高音量（25% 步进）"
+        aria-label="提高音量"
+      ></button>
+      <button
+        type="button"
+        data-boot-vol-step="-1"
+        data-boot-osd-hint="VOL (−) · 降低音量直至静音（0% MUTE）"
+        class="tp7-hit-round"
+        style="left: 72.24%; top: 59.82%; width: 6.35%; height: 4.36%;"
+        title="− 降低音量直至静音"
+        aria-label="降低音量"
+      ></button>
+
+      <!-- Bottom-Left 3 Tall Piano-Style Transport Keys (● Tape · ▶ Enter · ■ Stop/Reset) -->
+      <button
+        type="button"
+        data-boot-tape-toggle
+        data-boot-osd-hint="● TAPE · 播放/暂停氛围磁带（波轮自转 + 声纹共振）"
+        class="tp7-piano-key"
+        style="left: 10.83%; top: 66.71%; width: 19.48%; height: 20.71%;"
+        title="● 播放 / 暂停氛围磁带"
+        aria-label="播放或暂停氛围磁带"
+      ></button>
+      <button
+        type="button"
+        data-boot-enter
+        data-boot-osd-hint="▶ PLAY · 进入博客主页（磁带可无缝续播）"
+        class="tp7-piano-key"
+        style="left: 30.73%; top: 66.71%; width: 19.27%; height: 20.71%;"
+        title="▶ 进入博客主页 (Enter / Space)"
+        aria-label="进入博客主页"
+      ></button>
+      <button
+        type="button"
+        data-boot-stop
+        data-boot-osd-hint="■ STOP · 停止磁带 / 退回列表 / 复位至 01"
+        class="tp7-piano-key"
+        style="left: 50.42%; top: 66.71%; width: 19.58%; height: 20.71%;"
+        title="■ 停止播放或复位归零"
+        aria-label="停止播放或复位"
+      ></button>
+    </div>
+
+    <!-- Fused Act 1 Boot Deck: Classic Spacious Placard Layout × Transparent Swiss Hairline Design -->
+    <aside
+      class="tp7-enter-spec w-full max-w-[404px] flex flex-col gap-3 font-mono"
+      aria-label="瑞士工业规格控制台"
+    >
+      <div class="island-wing-module boot-wing-module">
+        <svg class="island-callout boot-callout boot-callout--single" viewBox="0 0 48 20" fill="none" aria-hidden="true">
+          <path class="island-callout-base" d="M5 15L18 5H42" stroke="currentColor" stroke-width="0.9" />
+          <path class="island-callout-signal" d="M5 15L18 5H42" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" />
+          <circle class="island-callout-ring" cx="42" cy="5" r="4.2" stroke-width="0.8" />
+          <circle class="island-callout-node" cx="42" cy="5" r="1.8" />
+          <circle class="island-callout-pin" cx="5" cy="15" r="1.3" />
+        </svg>
+
+        <div class="island-wing-slab island-wing-slab--transparent">
+          <!-- Slim Telemetry Top Bar -->
+          <div class="island-wing-head">
+            <span class="inline-flex items-center gap-2 font-mono text-[10px] font-medium tracking-[0.14em] uppercase text-ink">
+              <span class="island-live-dot" aria-hidden="true"></span>
+              <span>TP–7 // DECK</span>
+            </span>
+            <span class="inline-flex items-center gap-2 font-mono text-[10px] tracking-[0.1em] text-muted">
+              <span class="inline-block min-w-[64px] text-right text-ink font-semibold" data-boot-status>STANDBY</span>
+              <span class="text-faint">/</span>
+              <span class="inline-flex items-center justify-end h-[15px] leading-[15px] min-w-[34px] overflow-hidden tabular-nums">
+                <span class="inline-block leading-none whitespace-pre" data-boot-pos>
+                  01/{String(records.length).padStart(2, '0')}
+                </span>
+              </span>
+              <span class="island-signal-bars" aria-hidden="true">
+                <span></span>
+                <span></span>
+                <span></span>
+              </span>
+            </span>
+          </div>
+
+          <!-- Classic Large 36px Braun/Hasselblad Index Placard (Locked Vertical Height) -->
+          <div class="px-3.5 pt-4 pb-3 border-b border-hairline/70 flex items-end justify-between gap-4">
+            <div class="flex items-end gap-3.5 min-w-0">
+              <div class="h-[40px] flex items-center overflow-hidden text-[32px] sm:text-[36px] font-light tracking-[-0.04em] leading-none text-ink tabular-nums shrink-0">
+                <span class="inline-block leading-none whitespace-pre" data-boot-index-code>
+                  {initial?.code || 'DOC. 01'}
+                </span>
+              </div>
+              <div class="space-y-0.5 min-w-0 pb-0.5">
+                <div class="h-[15px] leading-[15px] text-[10px] tracking-[0.1em] text-ink font-semibold truncate" data-boot-meta>
+                  {initial?.meta}
+                </div>
+                <div
+                  class="h-[15px] leading-[15px] overflow-hidden text-[10px] tracking-[0.12em] text-muted tabular-nums"
+                  data-boot-counter
+                >
+                  {initial?.counter || '00.01.35'}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Compact Single-Row Horizontal 3-Tab Bar (FEATURED / LOG / PROJECTS) -->
+          <div class="boot-tab-bar px-3.5" role="tablist" aria-label="频道">
+            <button type="button" data-boot-ch="records" role="tab" aria-selected="true" class="boot-tab-btn is-active">
+              <span class="boot-tab-num">01</span>
+              <span>FEATURED</span>
+            </button>
+            <button type="button" data-boot-ch="daily" role="tab" aria-selected="false" class="boot-tab-btn">
+              <span class="boot-tab-num">02</span>
+              <span>LOG</span>
+            </button>
+            <button type="button" data-boot-ch="projects" role="tab" aria-selected="false" class="boot-tab-btn">
+              <span class="boot-tab-num">03</span>
+              <span>PROJECTS</span>
+            </button>
+          </div>
+
+          <!-- Compact Fixed-Height Editorial Readout (156px so title + summary + footer link stay cleanly unclipped) -->
+          <div class="px-3.5 py-3">
+            <div class="h-[156px] overflow-hidden" data-boot-snap-target>
+              <div data-boot-std-view class="h-full flex flex-col justify-between gap-2 min-w-0">
+                <div class="space-y-2 min-w-0">
+                  <h2
+                    class="font-sans text-[19.5px] sm:text-[21px] font-bold leading-[1.3] tracking-[-0.02em] text-ink line-clamp-2"
+                    data-boot-title
+                  >
+                    {initial?.title}
+                  </h2>
+
+                  <p class="font-sans text-[13px] leading-[1.55] text-ink-secondary line-clamp-2" data-boot-sub>
+                    {initial?.subtitle}
+                  </p>
+                </div>
+
+                <div class="flex items-center justify-between pt-2.5 border-t border-hairline/70 text-[10px] shrink-0">
+                  <span class="text-faint tracking-wider" data-boot-entry-kind>ARCHIVE ENTRY</span>
+                  <a
+                    data-boot-open-item
+                    data-hover-preview
+                    href={initial?.url || '/writing'}
+                    class="island-wing-action shrink-0"
+                  >
+                    DIRECT RECORD ↗
+                  </a>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Transparent De-boxed Swiss Action Footer (Fixed Width VOL Slot) -->
+          <div class="island-wing-foot flex items-center justify-between gap-3">
+            <button
+              type="button"
+              data-boot-enter
+              class="boot-enter-action"
+              title="进入博客主页 (Enter / Space)"
+            >
+              <span class="inline-flex items-center gap-2 min-w-0">
+                <span class="w-[5px] h-[5px] rounded-full bg-accent shrink-0" aria-hidden="true"></span>
+                <span class="truncate">ENTER ARCHIVE</span>
+              </span>
+              <span aria-hidden="true">→</span>
+            </button>
+
+            <button
+              type="button"
+              data-boot-sound-toggle
+              data-state="on"
+              aria-pressed="true"
+              class="boot-sound-action"
+              aria-label="声音静音开关"
+              title="快速静音 / 恢复音量"
+            >
+              <span>VOL</span>
+              <span class="boot-sound-dot" aria-hidden="true"></span>
+              <span
+                class="inline-block w-[36px] text-right tabular-nums text-ink font-semibold"
+                data-boot-sound-text
+              >
+                75%
+              </span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Dynamic Hardware OSD / Decoupled Keycap Legend -->
+      <div class="boot-osd-line" data-boot-osd-line data-osd-active="false">
+        <div class="w-full flex items-center justify-between gap-2 truncate" data-boot-osd>
+          <span>ROCKER ▲▼ 频道 · WHEEL 条目 · ± 音量</span>
+          <span>● 磁带 · ▶ 进入 · ■ 复位</span>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Full-Bleed Bottom Corner Markings + Scroll-to-Enter Cue -->
+  <div class="w-full flex items-center justify-between gap-4 font-mono text-[10px] tracking-[0.14em] text-faint">
+    <span class="truncate">LIZ FOLIO · LIVE ARCHIVE</span>
+
+    <button
+      type="button"
+      data-boot-enter
+      class="inline-flex flex-col items-center gap-1.5 text-muted hover:text-ink transition-colors cursor-pointer shrink-0 group"
+      title="向下滑动或点击进入主页"
+    >
+      <span class="inline-flex items-center gap-1.5 text-[10px] tracking-[0.16em]">
+        <span class="boot-scroll-cue-arrow text-accent" aria-hidden="true">↓</span>
+        <span data-boot-scroll-label>SCROLL DOWN TO ENTER</span>
+      </span>
+      <span class="boot-scroll-progress" aria-hidden="true">
+        <span data-boot-scroll-bar class="boot-scroll-progress-fill"></span>
+      </span>
+    </button>
+
+    <span class="hidden md:inline shrink-0">WHEEL SCRUB · SPACE ENTER · ESC</span>
+  </div>
+</div>
+
+<script>
+  import { emitAmbientPulse, mountAmbientBackdrop } from '@/lib/ambient-canvas';
+  import { rollOdometer, runApertureTransition } from '@/lib/motion';
+  import {
+    getMasterVolume,
+    isSoundEnabled,
+    playSound,
+    stepMasterVolume,
+    subscribeSound,
+    toggleSound,
+  } from '@/lib/sound';
+  import { getTapePlayer } from '@/lib/tape-player';
+  import type { ConsoleItem } from '@/lib/console-types';
+
+  type BootChannel = 'records' | 'daily' | 'projects';
+  const CH_ORDER: BootChannel[] = ['records', 'daily', 'projects'];
+  const MODE_TAG: Record<BootChannel, string> = {
+    records: 'REC',
+    daily: 'LOG',
+    projects: 'PRJ',
+  };
+  const ENTRY_KIND_LABEL: Record<BootChannel, string> = {
+    records: 'ARCHIVE ENTRY',
+    daily: 'FIELD LOG',
+    projects: 'PROJECT MODULE',
+  };
+
+  function initBootOverlay() {
+    const overlayEl = document.getElementById('boot-deck-overlay');
+    const unitEl = document.getElementById('boot-unit');
+    if (!overlayEl || !unitEl || overlayEl.dataset.bound === '1') return;
+    const overlay: HTMLElement = overlayEl;
+    const unit: HTMLElement = unitEl;
+    overlay.dataset.bound = '1';
+    (window as unknown as { __liz07BootReady?: boolean }).__liz07BootReady = true;
+
+    const bootCanvas = overlay.querySelector<HTMLCanvasElement>('[data-ambient-canvas="boot"]');
+    const unmountAmbient = bootCanvas
+      ? mountAmbientBackdrop(bootCanvas, { variant: 'boot', pointerTarget: overlay })
+      : null;
+
+    const datasets: Record<BootChannel, ConsoleItem[]> = {
+      records: JSON.parse(overlay.dataset.records || '[]'),
+      daily: JSON.parse(overlay.dataset.daily || '[]'),
+      projects: JSON.parse(overlay.dataset.projects || '[]'),
+    };
+
+    let ch: BootChannel = 'records';
+    let idx = 0;
+    let angle = 0;
+    let tapePlaying = false;
+    let wheelDragging = false;
+    let spinRaf = 0;
+    let lastSpinTs = 0;
+    let lampPulseTimer: number | null = null;
+    let calloutPulseTimer: number | null = null;
+    let statusFlashTimer: number | null = null;
+    let volPulseTimer: number | null = null;
+    let rockerLitTimer: number | null = null;
+    let plugBounceTimer: number | null = null;
+    let isClosing = false;
+    let peelPx = 0;
+    let springTimer: number | null = null;
+    let enterTimer: number | null = null;
+    let closeTimer: number | null = null;
+    let openSettleTimer: number | null = null;
+    let coldBootRaf = 0;
+    let coldBootExitTimer: number | null = null;
+    let lastFocusedEl: HTMLElement | null = null;
+    const WHEEL_COMMIT = 175;
+    const TOUCH_COMMIT = 90;
+
+    function getOverlayFocusable(): HTMLElement[] {
+      return [
+        ...overlay.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        ),
+      ].filter((el) => el.getClientRects().length > 0);
+    }
+
+    function restoreBootFocus() {
+      const target = lastFocusedEl;
+      lastFocusedEl = null;
+      if (target && target.isConnected && !overlay.contains(target)) {
+        target.focus({ preventScroll: true });
+      }
+    }
+
+    // Cold-boot hardware preloader (~2.05s Direction A: 8-blade iris x oscilloscope x matrix decode)
+    const preloaderEl = document.getElementById('cold-boot-preloader');
+    const coldCanvas = preloaderEl?.querySelector<HTMLCanvasElement>('[data-cold-boot-canvas]') ?? null;
+    const coldStageReserveEl =
+      preloaderEl?.querySelector<HTMLElement>('.cold-boot-stage-reserve') ?? null;
+    const coldBrandEl = preloaderEl?.querySelector<HTMLElement>('[data-cold-boot-brand]') ?? null;
+    const coldTimecodeEl =
+      preloaderEl?.querySelector<HTMLElement>('[data-cold-boot-timecode]') ?? null;
+    const coldFillEl = preloaderEl?.querySelector<HTMLElement>('[data-cold-boot-fill]') ?? null;
+    const coldPctEl = preloaderEl?.querySelector<HTMLElement>('[data-cold-boot-pct]') ?? null;
+    const coldStageEl = preloaderEl?.querySelector<HTMLElement>('[data-cold-boot-stage]') ?? null;
+    const postItems = preloaderEl
+      ? [...preloaderEl.querySelectorAll<HTMLElement>('[data-post-step]')]
+      : [];
+    let coldBootFinishing = false;
+    let coldResizeCleanup: (() => void) | null = null;
+
+    function focusBootPrimary() {
+      requestAnimationFrame(() => {
+        if (!document.body.contains(overlay) || overlay.classList.contains('hidden')) return;
+        const primary = overlay.querySelector<HTMLElement>('[data-boot-enter], [data-boot-skip]');
+        (primary ?? getOverlayFocusable()[0])?.focus({ preventScroll: true });
+      });
+    }
+
+    const finishColdBoot = (immediate = false) => {
+      if (!preloaderEl || coldBootFinishing) return;
+      coldBootFinishing = true;
+      if (coldBootRaf) {
+        window.cancelAnimationFrame(coldBootRaf);
+        coldBootRaf = 0;
+      }
+      coldResizeCleanup?.();
+      coldResizeCleanup = null;
+      if (coldBrandEl) coldBrandEl.textContent = 'Liz Folio';
+      if (coldFillEl) coldFillEl.style.width = '100%';
+      if (coldPctEl) coldPctEl.textContent = '100%';
+      if (coldStageEl) coldStageEl.textContent = 'STANDBY READY';
+      postItems.forEach((item) => {
+        item.dataset.state = 'ok';
+        const st = item.querySelector<HTMLElement>('[data-post-status]');
+        if (st) st.textContent = 'OK';
+      });
+      try {
+        window.sessionStorage.setItem('liz07-cold-booted', '1');
+      } catch {}
+
+      if (immediate) {
+        preloaderEl.classList.add('hidden');
+        preloaderEl.dataset.state = 'idle';
+        emitAmbientPulse(1.0, 'shutter');
+        focusBootPrimary();
+        return;
+      }
+
+      preloaderEl.dataset.state = 'exiting';
+      emitAmbientPulse(1.0, 'shutter');
+      coldBootExitTimer = window.setTimeout(() => {
+        preloaderEl.classList.add('hidden');
+        preloaderEl.dataset.state = 'idle';
+        coldBootExitTimer = null;
+        focusBootPrimary();
+      }, 560);
+    };
+
+    if (preloaderEl && !preloaderEl.classList.contains('hidden')) {
+      const COLD_BOOT_MS = 2050;
+      const startTs = performance.now();
+      const coldCtx = coldCanvas?.getContext('2d') ?? null;
+
+      let cbWidth = 0;
+      let cbHeight = 0;
+      let cbDpr = 1;
+      let cbCenterY = 0;
+
+      const syncColdCanvasSize = () => {
+        if (!coldCanvas) return;
+        const rect = coldCanvas.getBoundingClientRect();
+        cbWidth = Math.round(rect.width);
+        cbHeight = Math.round(rect.height);
+        cbDpr = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
+        if (cbWidth > 0 && cbHeight > 0) {
+          coldCanvas.width = Math.round(cbWidth * cbDpr);
+          coldCanvas.height = Math.round(cbHeight * cbDpr);
+        }
+        if (coldStageReserveEl) {
+          const r = coldStageReserveEl.getBoundingClientRect();
+          if (r.height > 0) {
+            cbCenterY = r.top + r.height * 0.5;
+          } else {
+            cbCenterY = cbHeight * 0.4;
+          }
+        } else {
+          cbCenterY = cbHeight * 0.4;
+        }
+      };
+
+      syncColdCanvasSize();
+      window.addEventListener('resize', syncColdCanvasSize, { passive: true });
+      coldResizeCleanup = () => window.removeEventListener('resize', syncColdCanvasSize);
+
+      const resolveColdPalette = () => {
+        const root = document.documentElement;
+        const isDark = root.classList.contains('dark');
+        if (isDark) {
+          return {
+            isDark: true,
+            ink: '236, 239, 242',
+            muted: '130, 139, 150',
+            accent: '237, 100, 50',
+            bladeFill: 'rgba(18, 20, 24, 0.94)',
+            bladeEdge: 'rgba(236, 239, 242, 0.22)',
+          };
+        }
+        return {
+          isDark: false,
+          ink: '17, 19, 21',
+          muted: '101, 110, 122',
+          accent: '224, 83, 32',
+          bladeFill: 'rgba(226, 231, 238, 0.94)',
+          bladeEdge: 'rgba(17, 19, 21, 0.22)',
+        };
+      };
+
+      const stepEase = (x: number) => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 2.4);
+
+      const renderColdCanvas = (t: number, timeMs: number) => {
+        if (!coldCtx || cbWidth <= 0 || cbHeight <= 0) return;
+        const pal = resolveColdPalette();
+        const cx = cbWidth * 0.5;
+        const cy = cbCenterY || cbHeight * 0.4;
+        const minDim = Math.min(cbWidth, cbHeight);
+        const housingR = Math.max(68, Math.min(104, minDim * 0.165));
+
+        coldCtx.save();
+        coldCtx.setTransform(cbDpr, 0, 0, cbDpr, 0, 0);
+        coldCtx.clearRect(0, 0, cbWidth, cbHeight);
+
+        // 1. Subtle calibration dot matrix & tightening optical viewfinder frame
+        const dotStep = 28;
+        const startX = (cbWidth % dotStep) * 0.5;
+        const startY = (cbHeight % dotStep) * 0.5;
+        coldCtx.fillStyle = `rgba(${pal.muted}, ${pal.isDark ? 0.16 : 0.14})`;
+        for (let x = startX; x < cbWidth; x += dotStep) {
+          for (let y = startY; y < cbHeight; y += dotStep) {
+            const distNorm = Math.hypot(x - cx, y - cy) / (minDim * 0.62);
+            if (distNorm > 1) continue;
+            coldCtx.fillRect(x - 0.5, y - 0.5, 1, 1);
+          }
+        }
+
+        const frameEase = stepEase(t / 0.65);
+        const padX = Math.max(24, cbWidth * (0.04 + frameEase * 0.045));
+        const padY = Math.max(48, cbHeight * (0.07 + frameEase * 0.045));
+        const arm = 18;
+        coldCtx.strokeStyle = `rgba(${pal.ink}, ${0.14 + frameEase * 0.22})`;
+        coldCtx.lineWidth = 1.1;
+        const corners = [
+          { x: padX, y: padY, dx: 1, dy: 1 },
+          { x: cbWidth - padX, y: padY, dx: -1, dy: 1 },
+          { x: padX, y: cbHeight - padY, dx: 1, dy: -1 },
+          { x: cbWidth - padX, y: cbHeight - padY, dx: -1, dy: -1 },
+        ];
+        for (const c of corners) {
+          coldCtx.beginPath();
+          coldCtx.moveTo(c.x + c.dx * arm, c.y);
+          coldCtx.lineTo(c.x, c.y);
+          coldCtx.lineTo(c.x, c.y + c.dy * arm);
+          coldCtx.stroke();
+        }
+
+        // 2. Converging dual-trace oscilloscope waveform behind/through aperture center
+        const waveW = Math.min(460, cbWidth * 0.78);
+        const wx0 = cx - waveW * 0.5;
+        const convergence = Math.min(1, t / 0.78);
+        const noiseAmp = (1 - stepEase(convergence)) * 24;
+        const carrierAmp = 6.5 * (0.45 + 0.55 * stepEase(t / 0.5));
+        const samples = 110;
+
+        // Baseline reference axis
+        const axisGrad = coldCtx.createLinearGradient(wx0, cy, wx0 + waveW, cy);
+        axisGrad.addColorStop(0, `rgba(${pal.muted}, 0)`);
+        axisGrad.addColorStop(0.2, `rgba(${pal.muted}, 0.22)`);
+        axisGrad.addColorStop(0.8, `rgba(${pal.muted}, 0.22)`);
+        axisGrad.addColorStop(1, `rgba(${pal.muted}, 0)`);
+        coldCtx.strokeStyle = axisGrad;
+        coldCtx.lineWidth = 0.8;
+        coldCtx.beginPath();
+        coldCtx.moveTo(wx0, cy);
+        coldCtx.lineTo(wx0 + waveW, cy);
+        coldCtx.stroke();
+
+        // Secondary graphite harmonic trace
+        coldCtx.beginPath();
+        for (let i = 0; i <= samples; i++) {
+          const u = i / samples;
+          const env = Math.sin(Math.PI * u);
+          const x = wx0 + u * waveW;
+          const y =
+            cy +
+            (Math.sin(u * Math.PI * 6 - timeMs * 0.008) * carrierAmp * 0.55 +
+              Math.sin(u * Math.PI * 19 + timeMs * 0.017) * noiseAmp * 0.65) *
+              env;
+          if (i === 0) coldCtx.moveTo(x, y);
+          else coldCtx.lineTo(x, y);
+        }
+        coldCtx.strokeStyle = `rgba(${pal.ink}, 0.22)`;
+        coldCtx.lineWidth = 0.9;
+        coldCtx.stroke();
+
+        // Primary engineering-orange phase-locking trace
+        const orangeGrad = coldCtx.createLinearGradient(wx0, cy, wx0 + waveW, cy);
+        orangeGrad.addColorStop(0, `rgba(${pal.accent}, 0)`);
+        orangeGrad.addColorStop(0.18, `rgba(${pal.accent}, 0.68)`);
+        orangeGrad.addColorStop(0.5, `rgba(${pal.accent}, 0.92)`);
+        orangeGrad.addColorStop(0.82, `rgba(${pal.accent}, 0.68)`);
+        orangeGrad.addColorStop(1, `rgba(${pal.accent}, 0)`);
+        coldCtx.beginPath();
+        for (let i = 0; i <= samples; i++) {
+          const u = i / samples;
+          const env = Math.sin(Math.PI * u);
+          const x = wx0 + u * waveW;
+          const y =
+            cy +
+            (Math.sin(u * Math.PI * 4 + timeMs * 0.006) * carrierAmp +
+              (Math.sin(u * Math.PI * 23 - timeMs * 0.022) * 0.6 +
+                Math.cos(u * Math.PI * 37 + timeMs * 0.015) * 0.4) *
+                noiseAmp) *
+              env;
+          if (i === 0) coldCtx.moveTo(x, y);
+          else coldCtx.lineTo(x, y);
+        }
+        coldCtx.strokeStyle = orangeGrad;
+        coldCtx.lineWidth = 1.45;
+        coldCtx.stroke();
+
+        // 3. Outer degree vernier dial (72 ticks) & counter-rotating arcs
+        const outerR = housingR * 1.18;
+        coldCtx.strokeStyle = `rgba(${pal.ink}, 0.16)`;
+        coldCtx.lineWidth = 0.9;
+        coldCtx.beginPath();
+        coldCtx.arc(cx, cy, outerR, 0, Math.PI * 2);
+        coldCtx.stroke();
+
+        const dialRot = t * 0.45;
+        for (let i = 0; i < 72; i++) {
+          const a = (i / 72) * Math.PI * 2 + dialRot;
+          const isMajor = i % 9 === 0;
+          const len = isMajor ? 7 : 3.2;
+          const cos = Math.cos(a);
+          const sin = Math.sin(a);
+          coldCtx.strokeStyle = `rgba(${pal.ink}, ${isMajor ? 0.44 : 0.2})`;
+          coldCtx.lineWidth = isMajor ? 1.1 : 0.75;
+          coldCtx.beginPath();
+          coldCtx.moveTo(cx + cos * (outerR - len * 0.4), cy + sin * (outerR - len * 0.4));
+          coldCtx.lineTo(cx + cos * (outerR + len * 0.6), cy + sin * (outerR + len * 0.6));
+          coldCtx.stroke();
+        }
+
+        // Counter-rotating vernier arcs
+        const arcRotA = t * Math.PI * 1.3 - Math.PI * 0.5;
+        const arcRotB = -t * Math.PI * 0.9 + 0.6;
+        coldCtx.strokeStyle = `rgba(${pal.accent}, 0.78)`;
+        coldCtx.lineWidth = 1.5;
+        coldCtx.beginPath();
+        coldCtx.arc(cx, cy, outerR + 7, arcRotA, arcRotA + 0.72);
+        coldCtx.stroke();
+        coldCtx.beginPath();
+        coldCtx.arc(cx, cy, outerR + 7, arcRotA + Math.PI, arcRotA + Math.PI + 0.52);
+        coldCtx.stroke();
+
+        coldCtx.strokeStyle = `rgba(${pal.ink}, 0.34)`;
+        coldCtx.lineWidth = 1;
+        coldCtx.beginPath();
+        coldCtx.arc(cx, cy, housingR * 1.06, arcRotB, arcRotB + 0.95);
+        coldCtx.stroke();
+
+        // 4. 8-Blade Mechanical Hasselblad Iris Opening in 3 Stepped Phases
+        let apertureOpen: number;
+        if (t < 0.32) {
+          apertureOpen = 0.07 + 0.25 * stepEase(t / 0.32);
+        } else if (t < 0.68) {
+          apertureOpen = 0.32 + 0.38 * stepEase((t - 0.32) / 0.36);
+        } else {
+          apertureOpen = 0.7 + 0.3 * stepEase((t - 0.68) / 0.32);
+        }
+
+        coldCtx.save();
+        coldCtx.beginPath();
+        coldCtx.arc(cx, cy, housingR, 0, Math.PI * 2);
+        coldCtx.clip();
+
+        // Subtle recessed lens ring glow
+        const innerR = Math.max(4, housingR * apertureOpen * 0.96);
+        const lensBg = coldCtx.createRadialGradient(cx, cy, innerR * 0.15, cx, cy, housingR);
+        lensBg.addColorStop(0, `rgba(${pal.accent}, ${0.06 + apertureOpen * 0.08})`);
+        lensBg.addColorStop(1, `rgba(${pal.ink}, 0.03)`);
+        coldCtx.fillStyle = lensBg;
+        coldCtx.fillRect(cx - housingR, cy - housingR, housingR * 2, housingR * 2);
+
+        const bladeCount = 8;
+        const baseBladeAngle = t * 0.65;
+        for (let b = 0; b < bladeCount; b++) {
+          const theta = baseBladeAngle + (b * Math.PI * 2) / bladeCount;
+          const p1x = cx + Math.cos(theta) * innerR;
+          const p1y = cy + Math.sin(theta) * innerR;
+          const p2x = cx + Math.cos(theta + 1.05) * (housingR * 1.45);
+          const p2y = cy + Math.sin(theta + 1.05) * (housingR * 1.45);
+          const p3x = cx + Math.cos(theta - 0.28) * (housingR * 1.45);
+          const p3y = cy + Math.sin(theta - 0.28) * (housingR * 1.45);
+
+          coldCtx.beginPath();
+          coldCtx.moveTo(p1x, p1y);
+          coldCtx.lineTo(p2x, p2y);
+          coldCtx.lineTo(p3x, p3y);
+          coldCtx.closePath();
+          coldCtx.fillStyle = pal.bladeFill;
+          coldCtx.fill();
+          coldCtx.strokeStyle = pal.bladeEdge;
+          coldCtx.lineWidth = 0.9;
+          coldCtx.stroke();
+        }
+        coldCtx.restore();
+
+        // Lens housing bezel ring + center orange focus reticle dot
+        coldCtx.strokeStyle = `rgba(${pal.ink}, 0.42)`;
+        coldCtx.lineWidth = 1.2;
+        coldCtx.beginPath();
+        coldCtx.arc(cx, cy, housingR, 0, Math.PI * 2);
+        coldCtx.stroke();
+
+        coldCtx.fillStyle = `rgba(${pal.accent}, 0.92)`;
+        coldCtx.beginPath();
+        coldCtx.arc(cx, cy, 2.4, 0, Math.PI * 2);
+        coldCtx.fill();
+
+        // 5. Completion radial optical pulse ring (t: 0.86 -> 1.0)
+        if (t > 0.86) {
+          const p = (t - 0.86) / 0.14;
+          const pulseR = housingR + p * housingR * 0.95;
+          coldCtx.strokeStyle = `rgba(${pal.accent}, ${(1 - p) * 0.72})`;
+          coldCtx.lineWidth = 1.4 * (1 - p * 0.5);
+          coldCtx.beginPath();
+          coldCtx.arc(cx, cy, pulseR, 0, Math.PI * 2);
+          coldCtx.stroke();
+        }
+
+        coldCtx.restore();
+      };
+
+      const TARGET_BRAND = 'Liz Folio';
+      const GLYPHS = '01/+#X=-';
+
+      const stepColdBoot = (now: number) => {
+        if (coldBootFinishing) return;
+        const elapsedMs = now - startTs;
+        const t = Math.min(1, elapsedMs / COLD_BOOT_MS);
+        const eased = 1 - Math.pow(1 - t, 2.15);
+        const pct = Math.min(100, Math.round(eased * 100));
+
+        renderColdCanvas(t, elapsedMs);
+
+        if (coldTimecodeEl) {
+          const sec = (elapsedMs / 1000).toFixed(2).padStart(5, '0');
+          coldTimecodeEl.textContent = `[00:${sec}]`;
+        }
+
+        if (coldBrandEl) {
+          if (t >= 0.54) {
+            coldBrandEl.textContent = TARGET_BRAND;
+          } else {
+            const lockedCount = Math.floor((t / 0.54) * TARGET_BRAND.length);
+            const seed = Math.floor(elapsedMs / 42);
+            let out = '';
+            for (let i = 0; i < TARGET_BRAND.length; i++) {
+              if (i < lockedCount) {
+                out += TARGET_BRAND[i];
+              } else {
+                out += GLYPHS[(seed + i * 3) % GLYPHS.length];
+              }
+            }
+            coldBrandEl.textContent = out;
+          }
+        }
+
+        if (coldFillEl) coldFillEl.style.width = `${pct}%`;
+        if (coldPctEl) coldPctEl.textContent = `${String(pct).padStart(2, '0')}%`;
+        if (coldStageEl) {
+          if (pct < 26) coldStageEl.textContent = 'INITIALIZING OPTICS';
+          else if (pct < 56) coldStageEl.textContent = 'PHASE-LOCKING AUDIO';
+          else if (pct < 86) coldStageEl.textContent = 'MOUNTING 60FPS ENGINE';
+          else coldStageEl.textContent = 'STANDBY CALIBRATED';
+        }
+
+        const thresholds = [18, 44, 70, 90];
+        postItems.forEach((item, idx) => {
+          const th = thresholds[idx] ?? 90;
+          const nextTh = thresholds[idx + 1] ?? 100;
+          const st = item.querySelector<HTMLElement>('[data-post-status]');
+          if (pct >= nextTh || pct >= 99) {
+            item.dataset.state = 'ok';
+            if (st) st.textContent = 'OK';
+          } else if (pct >= th) {
+            item.dataset.state = 'active';
+            if (st) st.textContent = 'RUN';
+          } else {
+            item.dataset.state = 'idle';
+            if (st) st.textContent = 'WAIT';
+          }
+        });
+
+        if (t >= 1) {
+          finishColdBoot(false);
+          return;
+        }
+        coldBootRaf = window.requestAnimationFrame(stepColdBoot);
+      };
+      coldBootRaf = window.requestAnimationFrame(stepColdBoot);
+      preloaderEl.addEventListener('click', () => finishColdBoot(false), { once: true });
+    }
+
+    const wheelSlot = overlay.querySelector<HTMLElement>('[data-boot-wheel]');
+    const wheelDisc = overlay.querySelector<HTMLElement>('[data-boot-wheel-disc]');
+    const lampEl = overlay.querySelector<HTMLElement>('[data-boot-lamp]');
+    const modeLabelEl = overlay.querySelector<HTMLElement>('[data-boot-mode-label]');
+    const indexCodeEl = overlay.querySelector<HTMLElement>('[data-boot-index-code]');
+    const snapTarget = overlay.querySelector<HTMLElement>('[data-boot-snap-target]');
+    const soundToggleBtn = overlay.querySelector<HTMLButtonElement>('[data-boot-sound-toggle]');
+    const soundStateText = overlay.querySelector<HTMLElement>('[data-boot-sound-text]');
+    const osdLineEl = overlay.querySelector<HTMLElement>('[data-boot-osd-line]');
+    const osdTextEl = overlay.querySelector<HTMLElement>('[data-boot-osd]');
+    const scrollBarEl = overlay.querySelector<HTMLElement>('[data-boot-scroll-bar]');
+    const scrollLabelEl = overlay.querySelector<HTMLElement>('[data-boot-scroll-label]');
+
+    const counterEls = [...overlay.querySelectorAll<HTMLElement>('[data-boot-counter]')];
+    const badgeEls = [...overlay.querySelectorAll<HTMLElement>('[data-boot-badge]')];
+    const metaEls = [...overlay.querySelectorAll<HTMLElement>('[data-boot-meta]')];
+    const titleEls = [...overlay.querySelectorAll<HTMLElement>('[data-boot-title]')];
+    const subEls = [...overlay.querySelectorAll<HTMLElement>('[data-boot-sub]')];
+    const posEls = [...overlay.querySelectorAll<HTMLElement>('[data-boot-pos]')];
+    const statusEls = [...overlay.querySelectorAll<HTMLElement>('[data-boot-status]')];
+    const openItemEls = [...overlay.querySelectorAll<HTMLAnchorElement>('[data-boot-open-item]')];
+    const entryKindEl = overlay.querySelector<HTMLElement>('[data-boot-entry-kind]');
+    const plugBtn = overlay.querySelector<HTMLButtonElement>('[data-boot-plug]');
+    const finishLightEl = overlay.querySelector<HTMLElement>('[data-boot-finish="light"]');
+    const finishDarkEl = overlay.querySelector<HTMLElement>('[data-boot-finish="dark"]');
+    const rockerMarkUp = overlay.querySelector<HTMLElement>('[data-rocker-mark="up"]');
+    const rockerMarkDown = overlay.querySelector<HTMLElement>('[data-rocker-mark="down"]');
+    const rockerUpBtn = overlay.querySelector<HTMLButtonElement>('[data-boot-ch-step="-1"]');
+    const rockerDownBtn = overlay.querySelector<HTMLButtonElement>('[data-boot-ch-step="1"]');
+
+    const defaultOsdHtml = osdTextEl ? osdTextEl.innerHTML : '';
+    const tape = getTapePlayer();
+    const reducedSpin =
+      window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    function triggerDetentSnap(dir: 1 | -1) {
+      if (!snapTarget) return;
+      snapTarget.classList.remove('is-snap-next', 'is-snap-prev');
+      void snapTarget.offsetWidth;
+      snapTarget.classList.add(dir >= 0 ? 'is-snap-next' : 'is-snap-prev');
+    }
+
+    function pulseBootCallouts() {
+      overlay.dataset.calloutPulse = 'true';
+      if (calloutPulseTimer) window.clearTimeout(calloutPulseTimer);
+      calloutPulseTimer = window.setTimeout(() => {
+        overlay.dataset.calloutPulse = 'false';
+        calloutPulseTimer = null;
+      }, 420);
+    }
+
+    function pulseVolHighlight() {
+      if (!soundToggleBtn) return;
+      soundToggleBtn.classList.add('is-vol-pulse');
+      if (volPulseTimer) window.clearTimeout(volPulseTimer);
+      volPulseTimer = window.setTimeout(() => {
+        soundToggleBtn.classList.remove('is-vol-pulse');
+        volPulseTimer = null;
+      }, 260);
+    }
+
+    function pulseRockerFeedback(dir: -1 | 1) {
+      const btn = dir < 0 ? rockerUpBtn : rockerDownBtn;
+      const mark = dir < 0 ? rockerMarkUp : rockerMarkDown;
+      rockerUpBtn?.classList.remove('is-pressed');
+      rockerDownBtn?.classList.remove('is-pressed');
+      rockerMarkUp?.classList.remove('is-lit');
+      rockerMarkDown?.classList.remove('is-lit');
+      btn?.classList.add('is-pressed');
+      mark?.classList.add('is-lit');
+      if (rockerLitTimer) window.clearTimeout(rockerLitTimer);
+      rockerLitTimer = window.setTimeout(() => {
+        btn?.classList.remove('is-pressed');
+        mark?.classList.remove('is-lit');
+        rockerLitTimer = null;
+      }, 240);
+    }
+
+    function flashStatus(label: string, ms = 1100) {
+      statusEls.forEach((el) => (el.textContent = label));
+      if (statusFlashTimer) window.clearTimeout(statusFlashTimer);
+      statusFlashTimer = window.setTimeout(() => {
+        statusFlashTimer = null;
+        if (!isClosing) {
+          statusEls.forEach((el) => (el.textContent = tapePlaying ? 'PLAYING' : 'STANDBY'));
+        }
+      }, ms);
+    }
+
+    function flashLamp(keepGlow = false) {
+      if (!lampEl) return;
+      if (lampPulseTimer) window.clearTimeout(lampPulseTimer);
+      lampEl.classList.add('is-glow');
+      if (!keepGlow && !tapePlaying) {
+        lampPulseTimer = window.setTimeout(() => {
+          if (!tapePlaying) lampEl.classList.remove('is-glow');
+        }, 260);
+      }
+    }
+
+    function stepTapeSpin(now: number) {
+      spinRaf = 0;
+      if (
+        !tapePlaying ||
+        wheelDragging ||
+        overlay.classList.contains('hidden') ||
+        isClosing ||
+        reducedSpin
+      ) {
+        lastSpinTs = 0;
+        wheelDisc?.classList.remove('is-spinning');
+        return;
+      }
+      const dt = lastSpinTs ? Math.min(0.05, Math.max(0.001, (now - lastSpinTs) / 1000)) : 1 / 60;
+      lastSpinTs = now;
+      angle = (angle + dt * 42) % 36000;
+      if (wheelDisc) wheelDisc.style.transform = `rotate(${angle.toFixed(2)}deg)`;
+      spinRaf = window.requestAnimationFrame(stepTapeSpin);
+    }
+
+    function syncTapeSpin() {
+      const shouldSpin =
+        tapePlaying &&
+        !wheelDragging &&
+        !overlay.classList.contains('hidden') &&
+        !isClosing &&
+        !reducedSpin;
+      if (shouldSpin) {
+        wheelDisc?.classList.add('is-spinning');
+        if (!spinRaf) {
+          lastSpinTs = 0;
+          spinRaf = window.requestAnimationFrame(stepTapeSpin);
+        }
+      } else {
+        if (spinRaf) {
+          window.cancelAnimationFrame(spinRaf);
+          spinRaf = 0;
+        }
+        lastSpinTs = 0;
+        wheelDisc?.classList.remove('is-spinning');
+      }
+    }
+
+    function syncThemeLabel() {
+      const isDark = document.documentElement.classList.contains('dark');
+      finishLightEl?.classList.toggle('font-bold', !isDark);
+      finishLightEl?.classList.toggle('text-ink', !isDark);
+      finishLightEl?.classList.toggle('text-muted', isDark);
+      finishDarkEl?.classList.toggle('font-bold', isDark);
+      finishDarkEl?.classList.toggle('text-ink', isDark);
+      finishDarkEl?.classList.toggle('text-muted', !isDark);
+    }
+
+    function writeReadout(el: HTMLElement | null, val: string, animate: boolean, dir: 1 | -1) {
+      if (!el) return;
+      if (animate) {
+        rollOdometer(el, val, { direction: dir });
+      } else {
+        el.dataset.odoValue = val;
+        el.textContent = val;
+      }
+    }
+
+    function sync(animate = false, dir: 1 | -1 = 1) {
+      const vol = getMasterVolume();
+      const volPct = Math.round(vol * 100);
+      const sndOn = isSoundEnabled();
+      unit.classList.toggle('sound-enabled', sndOn);
+      syncThemeLabel();
+
+      if (lampEl) lampEl.classList.toggle('is-glow', tapePlaying);
+      if (modeLabelEl) modeLabelEl.textContent = MODE_TAG[ch];
+      if (!statusFlashTimer && !isClosing) {
+        statusEls.forEach((el) => (el.textContent = tapePlaying ? 'PLAYING' : 'STANDBY'));
+      }
+      if (soundToggleBtn) {
+        soundToggleBtn.dataset.state = volPct > 0 ? 'on' : 'off';
+        soundToggleBtn.setAttribute('aria-pressed', String(volPct > 0));
+      }
+      if (soundStateText) {
+        soundStateText.textContent = volPct > 0 ? `${volPct}%` : 'MUTE';
+      }
+
+      overlay.querySelectorAll<HTMLButtonElement>('[data-boot-ch]').forEach((b) => {
+        const active = b.dataset.bootCh === ch;
+        b.setAttribute('aria-selected', String(active));
+        b.classList.toggle('is-active', active);
+      });
+
+      const list = datasets[ch];
+      if (entryKindEl) {
+        entryKindEl.textContent = ENTRY_KIND_LABEL[ch];
+      }
+
+      if (list.length > 0) {
+        if (idx >= list.length) idx = 0;
+        const item = list[idx];
+        const posStr = `${String(idx + 1).padStart(2, '0')}/${String(list.length).padStart(2, '0')}`;
+        writeReadout(indexCodeEl, item.code, animate, dir);
+        counterEls.forEach((el) => writeReadout(el, item.counter, animate, dir));
+        const compactCode = item.code
+          .replace(/^DOC\.\s*/i, 'D')
+          .replace(/^VOL\.\s*/i, 'V')
+          .replace(/^LOG\.\s*/i, 'L')
+          .replace(/^EXP\.\s*/i, 'E');
+        badgeEls.forEach((el) => (el.textContent = compactCode));
+        metaEls.forEach((el) => (el.textContent = item.meta));
+        titleEls.forEach((el) => (el.textContent = item.title));
+        subEls.forEach((el) => (el.textContent = item.subtitle));
+        posEls.forEach((el) => writeReadout(el, posStr, animate, dir));
+        if (wheelSlot) {
+          wheelSlot.setAttribute('aria-valuemax', String(list.length));
+          wheelSlot.setAttribute('aria-valuenow', String(idx + 1));
+        }
+        openItemEls.forEach((a) => {
+          a.href = item.url;
+        });
+      }
+    }
+
+    function applyWheelAngle(nextAngle: number) {
+      angle = nextAngle;
+      if (wheelDisc) wheelDisc.style.transform = `rotate(${angle.toFixed(2)}deg)`;
+    }
+
+    function step(delta: number, rotateWheel = true) {
+      const dir: 1 | -1 = delta >= 0 ? 1 : -1;
+      const list = datasets[ch];
+      if (list.length === 0) return;
+      idx = (idx + delta + list.length) % list.length;
+      if (rotateWheel && !tapePlaying) {
+        applyWheelAngle(angle + delta * 36);
+      }
+      playSound('tick');
+      emitAmbientPulse(0.45, 'tick');
+      pulseBootCallouts();
+      sync(true, dir);
+      triggerDetentSnap(dir);
+      flashLamp(false);
+    }
+
+    function selectChannel(nextCh: BootChannel, dir: 1 | -1 = 1) {
+      ch = nextCh;
+      idx = 0;
+      playSound('click');
+      emitAmbientPulse(0.8, 'click');
+      pulseBootCallouts();
+      sync(true, dir);
+      triggerDetentSnap(dir);
+    }
+
+    function stepChannel(delta: number) {
+      const dir: 1 | -1 = delta >= 0 ? 1 : -1;
+      pulseRockerFeedback(dir);
+      const nextIdx = (CH_ORDER.indexOf(ch) + dir + CH_ORDER.length) % CH_ORDER.length;
+      selectChannel(CH_ORDER[nextIdx], dir);
+    }
+
+    function setPeel(px: number, active: boolean) {
+      if (!overlay) return;
+      peelPx = Math.max(0, Math.min(WHEEL_COMMIT + 24, px));
+      const ratio = Math.min(1, peelPx / WHEEL_COMMIT);
+      overlay.dataset.peeling = active ? 'true' : 'false';
+      if (ratio > 0) {
+        const radius = (140 - ratio * 22).toFixed(1);
+        overlay.style.clipPath = `circle(${radius}% at 50% 50%)`;
+        unit.style.transform = `scale(${(1 - ratio * 0.028).toFixed(4)})`;
+      } else {
+        overlay.style.clipPath = '';
+        unit.style.transform = '';
+      }
+      if (scrollBarEl) scrollBarEl.style.width = `${Math.round(ratio * 100)}%`;
+      if (scrollLabelEl) {
+        scrollLabelEl.textContent = ratio > 0.45 ? 'KEEP SCROLLING TO ENTER' : 'SCROLL DOWN TO ENTER';
+      }
+    }
+
+    function resetCurtainImmediate() {
+      if (!overlay) return;
+      if (springTimer) window.clearTimeout(springTimer);
+      if (enterTimer) window.clearTimeout(enterTimer);
+      if (closeTimer) window.clearTimeout(closeTimer);
+      if (openSettleTimer) window.clearTimeout(openSettleTimer);
+      springTimer = null;
+      enterTimer = null;
+      closeTimer = null;
+      openSettleTimer = null;
+      isClosing = false;
+      peelPx = 0;
+      overlay.dataset.peeling = 'false';
+      overlay.dataset.curtainState = 'idle';
+      overlay.style.clipPath = '';
+      overlay.style.transform = '';
+      overlay.style.opacity = '';
+      unit.style.transform = '';
+      if (scrollBarEl) scrollBarEl.style.width = '0%';
+      if (scrollLabelEl) scrollLabelEl.textContent = 'SCROLL DOWN TO ENTER';
+    }
+
+    function closeOverlay(withLatch = true) {
+      if (!overlay || isClosing) return;
+      isClosing = true;
+      if (springTimer) {
+        window.clearTimeout(springTimer);
+        springTimer = null;
+      }
+      if (openSettleTimer) {
+        window.clearTimeout(openSettleTimer);
+        openSettleTimer = null;
+      }
+
+      try {
+        window.sessionStorage.setItem('field07-booted', '1');
+        window.sessionStorage.setItem('liz07-cold-booted', '1');
+        window.sessionStorage.setItem('lizos-boot-played', '1');
+      } catch {}
+
+      window.scrollTo(0, 0);
+
+      if (withLatch) {
+        statusEls.forEach((el) => (el.textContent = 'ENTERING...'));
+        flashLamp(true);
+        try {
+          playSound('shutter');
+          emitAmbientPulse(1.0, 'shutter');
+        } catch {}
+      } else {
+        try {
+          playSound('click');
+          emitAmbientPulse(0.85, 'shutter');
+        } catch {}
+      }
+
+      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (reduced) {
+        window.dispatchEvent(new CustomEvent('field07:boot-entered'));
+        overlay.classList.add('hidden');
+        overlay.classList.remove('flex');
+        resetCurtainImmediate();
+        syncTapeSpin();
+        document.documentElement.style.overflow = '';
+        statusEls.forEach((el) => (el.textContent = tapePlaying ? 'PLAYING' : 'STANDBY'));
+        sync();
+        restoreBootFocus();
+        return;
+      }
+
+      overlay.dataset.peeling = 'false';
+      overlay.style.transform = '';
+      void overlay.offsetHeight;
+      overlay.style.clipPath = '';
+      unit.style.transform = '';
+      overlay.dataset.curtainState = 'exiting';
+      if (scrollBarEl) scrollBarEl.style.width = '100%';
+
+      // Sync Act 2 magnetic modular docking entrance right as the optical aperture clears
+      enterTimer = window.setTimeout(() => {
+        enterTimer = null;
+        window.dispatchEvent(new CustomEvent('field07:boot-entered'));
+      }, 160);
+
+      closeTimer = window.setTimeout(() => {
+        if (!overlay) return;
+        overlay.classList.add('hidden');
+        overlay.classList.remove('flex');
+        resetCurtainImmediate();
+        syncTapeSpin();
+        document.documentElement.style.overflow = '';
+        statusEls.forEach((el) => (el.textContent = tapePlaying ? 'PLAYING' : 'STANDBY'));
+        sync();
+        restoreBootFocus();
+      }, 650);
+    }
+
+    function openOverlay(returnFocusTo?: HTMLElement | null) {
+      if (!overlay) return;
+      if (overlay.classList.contains('hidden')) {
+        if (returnFocusTo && returnFocusTo.isConnected && !overlay.contains(returnFocusTo)) {
+          lastFocusedEl = returnFocusTo;
+        } else {
+          const active = document.activeElement;
+          const palette = document.getElementById('cmd-palette');
+          if (
+            active instanceof HTMLElement &&
+            !overlay.contains(active) &&
+            !(palette && palette.contains(active))
+          ) {
+            lastFocusedEl = active;
+          }
+        }
+      }
+      if (enterTimer) window.clearTimeout(enterTimer);
+      if (closeTimer) window.clearTimeout(closeTimer);
+      if (springTimer) window.clearTimeout(springTimer);
+      if (openSettleTimer) window.clearTimeout(openSettleTimer);
+      enterTimer = null;
+      closeTimer = null;
+      springTimer = null;
+      openSettleTimer = null;
+      isClosing = false;
+      peelPx = 0;
+
+      if (scrollBarEl) scrollBarEl.style.width = '0%';
+      if (scrollLabelEl) scrollLabelEl.textContent = 'SCROLL DOWN TO ENTER';
+      statusEls.forEach((el) => (el.textContent = tapePlaying ? 'PLAYING' : 'STANDBY'));
+      document.documentElement.style.overflow = 'hidden';
+
+      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (reduced) {
+        overlay.dataset.curtainState = 'idle';
+        overlay.dataset.peeling = 'false';
+        overlay.style.clipPath = '';
+        overlay.style.transform = '';
+        unit.style.transform = '';
+        overlay.classList.remove('hidden');
+        overlay.classList.add('flex');
+      } else {
+        overlay.dataset.peeling = 'true';
+        overlay.dataset.curtainState = 'idle';
+        overlay.style.transform = '';
+        unit.style.transform = '';
+        overlay.style.clipPath = 'circle(0% at 50% 50%)';
+        overlay.classList.remove('hidden');
+        overlay.classList.add('flex');
+        void overlay.offsetHeight;
+        overlay.dataset.peeling = 'false';
+        overlay.dataset.curtainState = 'entering';
+        overlay.style.clipPath = 'circle(140% at 50% 50%)';
+        openSettleTimer = window.setTimeout(() => {
+          openSettleTimer = null;
+          overlay.style.clipPath = '';
+          overlay.dataset.curtainState = 'idle';
+        }, 540);
+      }
+
+      playSound('shutter');
+      sync();
+      syncTapeSpin();
+      focusBootPrimary();
+      emitAmbientPulse(1.0, 'shutter');
+    }
+
+    // Native TP-7 circular scrub dragging on the aluminum wheel
+    if (wheelSlot) {
+      let lastPointerAng = 0;
+      let dragAccum = 0;
+      let totalMoved = 0;
+
+      const getPointerAngle = (clientX: number, clientY: number) => {
+        const rect = wheelSlot.getBoundingClientRect();
+        const cx = rect.left + rect.width * 0.5;
+        const cy = rect.top + rect.height * 0.5;
+        return (Math.atan2(clientY - cy, clientX - cx) * 180) / Math.PI;
+      };
+
+      wheelSlot.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0 && e.pointerType === 'mouse') return;
+        wheelDragging = true;
+        syncTapeSpin();
+        wheelSlot.classList.add('is-dragging');
+        wheelSlot.setPointerCapture(e.pointerId);
+        lastPointerAng = getPointerAngle(e.clientX, e.clientY);
+        dragAccum = 0;
+        totalMoved = 0;
+      });
+
+      wheelSlot.addEventListener('pointermove', (e) => {
+        if (!wheelDragging) return;
+        const curAng = getPointerAngle(e.clientX, e.clientY);
+        const diff = ((curAng - lastPointerAng + 540) % 360) - 180;
+        lastPointerAng = curAng;
+        applyWheelAngle(angle + diff);
+        dragAccum += diff;
+        totalMoved += Math.abs(diff);
+
+        const DETENT = 36;
+        while (dragAccum >= DETENT) {
+          dragAccum -= DETENT;
+          step(1, false);
+        }
+        while (dragAccum <= -DETENT) {
+          dragAccum += DETENT;
+          step(-1, false);
+        }
+      });
+
+      const endDrag = (e: PointerEvent, allowTap: boolean) => {
+        if (!wheelDragging) return;
+        wheelDragging = false;
+        wheelSlot.classList.remove('is-dragging');
+        try {
+          if (wheelSlot.hasPointerCapture(e.pointerId)) {
+            wheelSlot.releasePointerCapture(e.pointerId);
+          }
+        } catch {}
+        if (allowTap && totalMoved < 5) {
+          step(1, true);
+        }
+        syncTapeSpin();
+      };
+
+      wheelSlot.addEventListener('pointerup', (e) => endDrag(e, true));
+      wheelSlot.addEventListener('pointercancel', (e) => endDrag(e, false));
+
+      let cd = 0;
+      wheelSlot.addEventListener(
+        'wheel',
+        (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          const now = Date.now();
+          if (now - cd < 90) return;
+          cd = now;
+          step(e.deltaY >= 0 ? 1 : -1, true);
+        },
+        { passive: false }
+      );
+    }
+
+    // Curtain scroll-down-to-enter (wheel + touch swipe gestures)
+    overlay.addEventListener(
+      'wheel',
+      (e) => {
+        if (!document.body.contains(overlay) || overlay.classList.contains('hidden')) return;
+
+        if (isClosing) {
+          e.preventDefault();
+          return;
+        }
+
+        const target = e.target as HTMLElement | null;
+        if (target?.closest('[data-boot-wheel]')) return;
+
+        const ansBox = target?.closest<HTMLElement>('[data-boot-ans]');
+        if (ansBox && ansBox.scrollHeight > ansBox.clientHeight + 2) {
+          const canDown = e.deltaY > 0 && ansBox.scrollTop + ansBox.clientHeight < ansBox.scrollHeight - 2;
+          const canUp = e.deltaY < 0 && ansBox.scrollTop > 2;
+          if (canDown || canUp) return;
+        }
+
+        if (
+          e.deltaY > 0 &&
+          overlay.scrollHeight > overlay.clientHeight + 4 &&
+          overlay.scrollTop + overlay.clientHeight < overlay.scrollHeight - 4
+        ) {
+          return;
+        }
+
+        if (e.deltaY > 0) {
+          e.preventDefault();
+          const nextPx = peelPx + Math.min(e.deltaY, 90) * 0.72;
+          setPeel(nextPx, true);
+          if (peelPx >= WHEEL_COMMIT) {
+            closeOverlay(true);
+            return;
+          }
+          if (springTimer) window.clearTimeout(springTimer);
+          springTimer = window.setTimeout(() => {
+            if (!isClosing) setPeel(0, false);
+          }, 220);
+        } else if (e.deltaY < 0 && peelPx > 0) {
+          e.preventDefault();
+          const nextPx = peelPx + Math.max(e.deltaY, -90) * 0.72;
+          setPeel(nextPx, true);
+          if (springTimer) window.clearTimeout(springTimer);
+          springTimer = window.setTimeout(() => {
+            if (!isClosing) setPeel(0, false);
+          }, 220);
+        }
+      },
+      { passive: false }
+    );
+
+    let touchTracking = false;
+    let touchStartY = 0;
+    let lastTouchDy = 0;
+
+    overlay.addEventListener(
+      'touchstart',
+      (e) => {
+        if (isClosing || e.touches.length !== 1 || overlay.classList.contains('hidden')) return;
+        const target = e.target as HTMLElement | null;
+        if (target?.closest('[data-boot-wheel]')) return;
+        const ansBox = target?.closest<HTMLElement>('[data-boot-ans]');
+        if (ansBox && ansBox.scrollHeight > ansBox.clientHeight + 2) return;
+        if (
+          overlay.scrollHeight > overlay.clientHeight + 4 &&
+          overlay.scrollTop + overlay.clientHeight < overlay.scrollHeight - 4
+        ) {
+          return;
+        }
+        touchTracking = true;
+        touchStartY = e.touches[0].clientY;
+        lastTouchDy = 0;
+      },
+      { passive: true }
+    );
+
+    overlay.addEventListener(
+      'touchmove',
+      (e) => {
+        if (!touchTracking || isClosing || e.touches.length !== 1) return;
+        const dy = touchStartY - e.touches[0].clientY;
+        lastTouchDy = dy;
+        if (dy > 8) {
+          e.preventDefault();
+          setPeel((dy / TOUCH_COMMIT) * WHEEL_COMMIT, true);
+        }
+      },
+      { passive: false }
+    );
+
+    const endTouchCurtain = () => {
+      if (!touchTracking) return;
+      touchTracking = false;
+      if (!isClosing) {
+        if (lastTouchDy >= TOUCH_COMMIT) {
+          closeOverlay(true);
+        } else {
+          setPeel(0, false);
+        }
+      }
+    };
+
+    overlay.addEventListener('touchend', endTouchCurtain);
+    overlay.addEventListener('touchcancel', endTouchCurtain);
+
+    // Left T-Rocker: Channel Switch (-1 Up / +1 Down)
+    overlay.querySelectorAll<HTMLButtonElement>('[data-boot-ch-step]').forEach((b) => {
+      b.addEventListener('click', () => stepChannel(Number(b.dataset.bootChStep || 1)));
+    });
+
+    // Horizontal Channel Tabs
+    overlay.querySelectorAll<HTMLButtonElement>('[data-boot-ch]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const nextCh = (b.dataset.bootCh as BootChannel) || 'records';
+        selectChannel(nextCh, 1);
+      });
+    });
+
+    // Right Upper [M] Key: Open Current Record
+    overlay.querySelectorAll('[data-boot-open-current]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const link = openItemEls[0];
+        if (link) {
+          playSound('shutter');
+          link.click();
+        }
+      });
+    });
+
+    // Knurled Metal Plug Tactile Easter Egg
+    plugBtn?.addEventListener('click', () => {
+      plugBtn.classList.add('is-bouncing');
+      if (plugBounceTimer) window.clearTimeout(plugBounceTimer);
+      plugBounceTimer = window.setTimeout(() => {
+        plugBtn.classList.remove('is-bouncing');
+        plugBounceTimer = null;
+      }, 180);
+      playSound('latch');
+      emitAmbientPulse(1.0, 'latch');
+      pulseBootCallouts();
+      if (tapePlaying) {
+        tape.next();
+        flashStatus('NEXT TAPE');
+      } else {
+        flashStatus('JACK OK');
+      }
+    });
+
+    function toggleFinishTheme(originEl: HTMLElement | null) {
+      const nextDark = !document.documentElement.classList.contains('dark');
+      playSound('toggle');
+      emitAmbientPulse(0.9, 'latch');
+      pulseBootCallouts();
+      flashStatus(nextDark ? 'BLACK' : 'SILVER');
+      runApertureTransition(() => {
+        document.documentElement.classList.toggle('dark', nextDark);
+        try {
+          window.localStorage.setItem('archive-theme', nextDark ? 'dark' : 'light');
+        } catch {}
+        syncThemeLabel();
+        window.dispatchEvent(new CustomEvent('archive:theme-change', { detail: { dark: nextDark } }));
+      }, originEl || undefined);
+    }
+
+    // Diagonal (+) / (-) Keys: Real Stepped Master Volume (0% / 25% / 50% / 75% / 100%)
+    overlay.querySelectorAll<HTMLButtonElement>('[data-boot-vol-step]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const delta: 1 | -1 = Number(b.dataset.bootVolStep || 1) >= 0 ? 1 : -1;
+        const nextVol = stepMasterVolume(delta);
+        if (nextVol > 0) playSound('tick');
+        pulseVolHighlight();
+        emitAmbientPulse(0.75, 'latch');
+        pulseBootCallouts();
+        sync();
+      });
+    });
+
+    // Piano Left [●] Key: Ambient Tape Play / Pause (with motorized wheel + live wave resonance)
+    overlay.querySelectorAll('[data-boot-tape-toggle]').forEach((b) => {
+      b.addEventListener('click', () => {
+        tape.toggle();
+        playSound('latch');
+        emitAmbientPulse(0.95, 'latch');
+        pulseBootCallouts();
+      });
+    });
+
+    // Piano Right [■] Key: Stop Tape or Reset Index to 01
+    overlay.querySelectorAll('[data-boot-stop]').forEach((b) => {
+      b.addEventListener('click', () => {
+        playSound('latch');
+        emitAmbientPulse(0.75, 'latch');
+        pulseBootCallouts();
+        if (tapePlaying) {
+          tape.pause();
+          flashStatus('STOPPED');
+          return;
+        }
+        idx = 0;
+        flashStatus('RESET 01');
+        sync(true, -1);
+        triggerDetentSnap(-1);
+      });
+    });
+
+    // Hover & Focus OSD Hint Bindings on Physical Hardware Controls
+    overlay.querySelectorAll<HTMLElement>('[data-boot-osd-hint]').forEach((ctrl) => {
+      const hint = ctrl.dataset.bootOsdHint || '';
+      const showHint = () => {
+        if (!osdLineEl || !osdTextEl || !hint) return;
+        osdLineEl.dataset.osdActive = 'true';
+        osdTextEl.innerHTML = `<span class="inline-flex items-center gap-1.5 min-w-0 truncate"><span class="w-1.5 h-1.5 rounded-full bg-accent shrink-0"></span><span class="truncate">${hint}</span></span>`;
+      };
+      const resetHint = () => {
+        if (!osdLineEl || !osdTextEl) return;
+        osdLineEl.dataset.osdActive = 'false';
+        osdTextEl.innerHTML = defaultOsdHtml;
+      };
+      ctrl.addEventListener('pointerenter', showHint);
+      ctrl.addEventListener('focus', showHint);
+      ctrl.addEventListener('pointerleave', resetHint);
+      ctrl.addEventListener('blur', resetHint);
+    });
+
+    const bootThemeBtn = overlay.querySelector<HTMLButtonElement>('[data-boot-theme-toggle]');
+    bootThemeBtn?.addEventListener('click', () => toggleFinishTheme(bootThemeBtn));
+
+    overlay.querySelectorAll('[data-boot-enter]').forEach((b) => {
+      b.addEventListener('click', () => closeOverlay(true));
+    });
+    soundToggleBtn?.addEventListener('click', () => {
+      toggleSound();
+      pulseVolHighlight();
+      emitAmbientPulse(0.9, 'latch');
+      sync();
+    });
+    overlay.querySelectorAll('[data-boot-skip]').forEach((b) => {
+      b.addEventListener('click', () => closeOverlay(false));
+    });
+
+    openItemEls.forEach((a) => {
+      a.addEventListener('click', () => {
+        try {
+          window.sessionStorage.setItem('field07-booted', '1');
+          window.sessionStorage.setItem('lizos-boot-played', '1');
+        } catch {}
+        document.documentElement.style.overflow = '';
+      });
+    });
+
+    const onOpenEvent = (e: Event) => {
+      const returnFocusTo = (e as CustomEvent<{ returnFocusTo?: HTMLElement | null }>).detail?.returnFocusTo ?? null;
+      openOverlay(returnFocusTo);
+    };
+    const onThemeSync = () => syncThemeLabel();
+    window.addEventListener('field07:open-boot', onOpenEvent);
+    window.addEventListener('archive:theme-change', onThemeSync);
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      // Enter may have just opened this deck from the command palette.
+      if (e.defaultPrevented) return;
+      if (preloaderEl && !preloaderEl.classList.contains('hidden')) {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          finishColdBoot(false);
+        }
+        return;
+      }
+      if (!document.body.contains(overlay) || overlay.classList.contains('hidden')) return;
+      const palette = document.getElementById('cmd-palette');
+      const lightbox = document.getElementById('field-lightbox');
+      if (
+        (palette && !palette.classList.contains('hidden')) ||
+        (lightbox && !lightbox.classList.contains('hidden'))
+      ) {
+        return;
+      }
+      if (e.key === 'Tab') {
+        const focusables = getOverlayFocusable();
+        if (focusables.length > 0) {
+          const first = focusables[0];
+          const last = focusables[focusables.length - 1];
+          const active = document.activeElement as HTMLElement | null;
+          if (e.shiftKey) {
+            if (!active || !overlay.contains(active) || active === first) {
+              e.preventDefault();
+              last.focus({ preventScroll: true });
+            }
+          } else if (!active || !overlay.contains(active) || active === last) {
+            e.preventDefault();
+            first.focus({ preventScroll: true });
+          }
+        }
+        return;
+      }
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        closeOverlay(false);
+      } else if (e.code === 'Space' || e.key === 'Enter') {
+        const activeTag = (document.activeElement as HTMLElement | null)?.tagName;
+        if (activeTag === 'A' || activeTag === 'BUTTON') return;
+        e.preventDefault();
+        closeOverlay(true);
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        stepChannel(-1);
+      } else if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        stepChannel(1);
+      } else if (e.key === '[' || e.key === 'ArrowLeft') {
+        e.preventDefault();
+        step(-1, true);
+      } else if (e.key === ']' || e.key === 'ArrowRight') {
+        e.preventDefault();
+        step(1, true);
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    const unsub = subscribeSound(() => sync());
+    const unsubTape = tape.subscribe((state) => {
+      tapePlaying = state.playing;
+      sync(false);
+      syncTapeSpin();
+    });
+
+    document.addEventListener(
+      'astro:before-swap',
+      () => {
+        if (lampPulseTimer) window.clearTimeout(lampPulseTimer);
+        if (calloutPulseTimer) window.clearTimeout(calloutPulseTimer);
+        if (statusFlashTimer) window.clearTimeout(statusFlashTimer);
+        if (volPulseTimer) window.clearTimeout(volPulseTimer);
+        if (rockerLitTimer) window.clearTimeout(rockerLitTimer);
+        if (plugBounceTimer) window.clearTimeout(plugBounceTimer);
+        if (spinRaf) {
+          window.cancelAnimationFrame(spinRaf);
+          spinRaf = 0;
+        }
+        if (springTimer) window.clearTimeout(springTimer);
+        if (enterTimer) window.clearTimeout(enterTimer);
+        if (closeTimer) window.clearTimeout(closeTimer);
+        if (openSettleTimer) window.clearTimeout(openSettleTimer);
+        if (coldBootRaf) window.cancelAnimationFrame(coldBootRaf);
+        if (coldBootExitTimer) window.clearTimeout(coldBootExitTimer);
+        coldResizeCleanup?.();
+        window.removeEventListener('keydown', onKeyDown);
+        window.removeEventListener('field07:open-boot', onOpenEvent);
+        window.removeEventListener('archive:theme-change', onThemeSync);
+        document.documentElement.style.overflow = '';
+        unmountAmbient?.();
+        unsub();
+        unsubTape();
+      },
+      { once: true }
+    );
+
+    sync();
+    if (
+      !overlay.classList.contains('hidden') &&
+      (!preloaderEl || preloaderEl.classList.contains('hidden'))
+    ) {
+      focusBootPrimary();
+    }
+  }
+
+  document.addEventListener('astro:page-load', initBootOverlay);
+</script>

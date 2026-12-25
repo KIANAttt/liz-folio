@@ -1,0 +1,123 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" fill="none">
+  <defs>
+    <linearGradient id="bg-anodized" x1="0" y1="0" x2="1200" y2="630" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F5F7FA" />
+      <stop offset="52%" stop-color="#EAEFF5" />
+      <stop offset="100%" stop-color="#DFE6EE" />
+    </linearGradient>
+    <radialGradient id="platter-fill" cx="35%" cy="30%" r="72%">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="55%" stop-color="#E7ECF2" />
+      <stop offset="100%" stop-color="#CFD7E1" />
+    </radialGradient>
+    <pattern id="cad-dots" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="12" cy="12" r="0.9" fill="#9AA4B2" fill-opacity="0.38" />
+    </pattern>
+  </defs>
+
+  <!-- Anodized Silver Canvas -->
+  <rect width="1200" height="630" fill="url(#bg-anodized)" />
+  <rect x="44" y="44" width="1112" height="542" rx="16" fill="url(#cad-dots)" />
+
+  <!-- Outer Precision Instrument Frame -->
+  <rect x="44" y="44" width="1112" height="542" rx="16" stroke="#C5CED8" stroke-width="1.25" />
+  <rect x="45.25" y="45.25" width="1109.5" height="539.5" rx="15" stroke="#FFFFFF" stroke-opacity="0.78" stroke-width="1" />
+
+  <!-- Four Corner Optical Registration Crosshairs -->
+  <g stroke="#8E98A6" stroke-width="1.2">
+    <path d="M68 62v12M62 68h12" />
+    <path d="M1132 62v12M1126 68h12" />
+    <path d="M68 556v12M62 562h12" />
+    <path d="M1132 556v12M1126 562h12" />
+  </g>
+
+  <!-- Top Telemetry Strip -->
+  <circle cx="102" cy="112" r="5" fill="#E05320" />
+  <text x="118" y="117" fill="#5D6673" font-family="IBM Plex Mono, Menlo, Monaco, Consolas, monospace" font-size="16" font-weight="500" letter-spacing="3.2">
+    LIZ FOLIO // MODULAR ARCHIVE
+  </text>
+  <text x="1104" y="117" text-anchor="end" fill="#7D8794" font-family="IBM Plex Mono, Menlo, Monaco, Consolas, monospace" font-size="14" font-weight="500" letter-spacing="2.2">
+    NO. 07-503-907X
+  </text>
+  <line x1="96" y1="142" x2="1104" y2="142" stroke="#CFD7E1" stroke-width="1" />
+
+  <!-- Left Editorial Identity Block (Card 15 Seal + Liz Folio Wordmark) -->
+  <g transform="translate(96 218)">
+    <defs>
+      <clipPath id="og-seal-clip">
+        <rect x="0" y="0" width="76" height="76" rx="8" />
+      </clipPath>
+    </defs>
+    <g clip-path="url(#og-seal-clip)">
+      <g transform="scale(0.76)">
+        <rect x="0" y="0" width="100" height="100" fill="#111315" />
+        <path d="M 17 0 V 53 L 30 66 H 46 V 51 H 35 V 0 Z" fill="#F5F7FA" />
+        <path d="M 53 100 V 44 C 53 27 64 17 82 17 H 84 V 33 H 81 C 74 33 70 36 70 43 V 51 H 83 V 66 H 70 V 100 Z" fill="#F5F7FA" />
+        <rect x="88" y="17" width="12" height="16" fill="#E05320" />
+      </g>
+    </g>
+  </g>
+  <text x="196" y="290" fill="#111315" font-family="Inter, -apple-system, BlinkMacSystemFont, Helvetica Neue, Arial, sans-serif" font-size="94" font-weight="600" letter-spacing="-3.8">
+    Liz Folio
+  </text>
+  <text x="98" y="346" fill="#3B414B" font-family="Inter, -apple-system, BlinkMacSystemFont, Helvetica Neue, Arial, sans-serif" font-size="25" font-weight="400" letter-spacing="-0.3">
+    Precision Systems · Tactile Interfaces · Signal Archive
+  </text>
+
+  <!-- Micro Calibration Ticks -->
+  <g stroke="#AEB7C4" stroke-width="1">
+    <line x1="98" y1="392" x2="640" y2="392" />
+    <line x1="98" y1="386" x2="98" y2="398" stroke="#E05320" stroke-width="1.5" />
+    <line x1="158" y1="388" x2="158" y2="396" />
+    <line x1="218" y1="388" x2="218" y2="396" />
+    <line x1="278" y1="388" x2="278" y2="396" />
+    <line x1="338" y1="386" x2="338" y2="398" stroke="#687280" />
+    <line x1="398" y1="388" x2="398" y2="396" />
+    <line x1="458" y1="388" x2="458" y2="396" />
+    <line x1="518" y1="388" x2="518" y2="396" />
+    <line x1="578" y1="388" x2="578" y2="396" />
+    <line x1="640" y1="386" x2="640" y2="398" />
+  </g>
+
+  <text x="98" y="432" fill="#646D7A" font-family="IBM Plex Mono, Menlo, Monaco, Consolas, monospace" font-size="14.5" font-weight="500" letter-spacing="1.8">
+    WRITING  ·  DAILY  ·  SPECIMEN LAB  ·  MODULES
+  </text>
+
+  <!-- Right Sculptural TP-7 Flywheel x Hasselblad 6x6 Viewfinder -->
+  <g transform="translate(925 328)">
+    <!-- 6x6 Medium-Format Reticle Box -->
+    <rect x="-146" y="-146" width="292" height="292" rx="22" fill="#FAFBFD" fill-opacity="0.65" stroke="#C1CBD6" stroke-width="1.25" />
+    <!-- Viewfinder Corner Brackets -->
+    <g stroke="#111315" stroke-opacity="0.32" stroke-width="1.5" stroke-linecap="round">
+      <path d="M-126 -108v-14q0-4 4-4h14" />
+      <path d="M108 -126h14q4 0 4 4v14" />
+      <path d="M-126 108v14q0 4 4 4h14" />
+      <path d="M108 126h14q4 0 4-4v-14" />
+    </g>
+
+    <!-- Brushed Aluminum Platter Disc -->
+    <circle cx="0" cy="0" r="102" fill="url(#platter-fill)" stroke="#AEBAC7" stroke-width="1.5" />
+    <circle cx="0" cy="0" r="82" stroke="#8C97A6" stroke-opacity="0.35" stroke-width="1" stroke-dasharray="3 5" />
+    <circle cx="0" cy="0" r="56" stroke="#8C97A6" stroke-opacity="0.28" stroke-width="1" />
+
+    <!-- Top Optical Index Tick & Thumb Dimple -->
+    <line x1="0" y1="-102" x2="0" y2="-84" stroke="#E05320" stroke-width="3" stroke-linecap="round" />
+    <circle cx="48" cy="-42" r="16" fill="#DCE2EA" stroke="#FFFFFF" stroke-opacity="0.85" stroke-width="1" />
+
+    <!-- Center Spindle Cap -->
+    <circle cx="0" cy="0" r="24" fill="#14171B" stroke="#2F3640" stroke-width="1.5" />
+    <circle cx="0" cy="0" r="6" fill="#E05320" />
+  </g>
+
+  <!-- Bottom Instrument Colophon Bar -->
+  <line x1="96" y1="510" x2="1104" y2="510" stroke="#CFD7E1" stroke-width="1" />
+  <text x="96" y="544" fill="#5D6673" font-family="IBM Plex Mono, Menlo, Monaco, Consolas, monospace" font-size="14" font-weight="500" letter-spacing="2">
+    TP-7 × 907X INSTRUMENT DESIGN
+  </text>
+  <text x="640" y="544" fill="#7D8794" font-family="IBM Plex Mono, Menlo, Monaco, Consolas, monospace" font-size="14" font-weight="400" letter-spacing="1.6">
+    31.23°N 121.47°E
+  </text>
+  <text x="1104" y="544" text-anchor="end" fill="#111315" font-family="IBM Plex Mono, Menlo, Monaco, Consolas, monospace" font-size="14.5" font-weight="600" letter-spacing="1.8">
+    KIANATTT.GITHUB.IO
+  </text>
+</svg>

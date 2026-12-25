@@ -1,0 +1,295 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { SITE } from '@/config/site';
+import { SHELF_ITEMS, USES_GROUPS, type ShelfCategory } from '@/data/shelf';
+
+const categoryMeta: { id: ShelfCategory; zh: string }[] = [
+  { id: 'books', zh: '书籍' },
+  { id: 'film', zh: '影像' },
+  { id: 'audio', zh: '声景' },
+];
+
+const categoryLabelMap = new Map<ShelfCategory, string>(categoryMeta.map((c) => [c.id, c.zh]));
+
+const categoryCounts = new Map<ShelfCategory, number>();
+for (const item of SHELF_ITEMS) {
+  categoryCounts.set(item.category, (categoryCounts.get(item.category) ?? 0) + 1);
+}
+
+const visibleCategories = categoryMeta.filter((c) => (categoryCounts.get(c.id) ?? 0) > 0);
+
+const getStatusLabel = (status: string) => {
+  switch (status) {
+    case 'ROTATION':
+      return '常听';
+    case 'REVISITED':
+      return '重读';
+    case 'REFERENCE':
+      return '参考';
+    default:
+      return '归档';
+  }
+};
+---
+
+<BaseLayout
+  title={`SHELF & USES // ${SITE.brand}`}
+  description="日常主力硬件设备、软件技术栈、工程作业规程与技术设计参考书架。"
+>
+  <div class="max-w-[960px] mx-auto px-4 sm:px-8">
+    <section class="ui-page-header" data-reveal="instant">
+      <div class="ui-kicker mb-3">
+        <span class="ui-kicker-dot" aria-hidden="true"></span>
+        <span>SHELF</span>
+      </div>
+      <h1 class="ui-page-title">装备清单与参考书架</h1>
+      <p class="ui-page-lead mt-3">
+        记录每天真实驱动工程与写作的软硬件工具组合，以及经过时间筛选、作为架构与界面设计锚点的参考书目与声景作品。
+      </p>
+    </section>
+
+    <!-- 01 · USES -->
+    <section class="pt-0 pb-10 sm:pb-12 border-b border-hairline/80" id="uses" data-reveal>
+      <div class="mb-7 space-y-1.5">
+        <div class="font-mono text-[10.5px] tracking-[0.12em] text-muted">01 · USES</div>
+        <h2 class="font-display text-[20px] sm:text-[22px] font-semibold tracking-[-0.02em] text-ink">
+          日常装备与工作流
+        </h2>
+        <p class="text-[13px] text-muted">
+          当前主力桌面工作站、编辑栈与个人研发规程配置。
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 lg:gap-10">
+        {
+          USES_GROUPS.map((group, idx) => (
+            <article id={group.id} class="border-t border-hairline/80 pt-5 min-w-0">
+              <div class="flex items-baseline gap-2.5">
+                <span class="font-mono text-[11px] font-medium text-accent tabular-nums">
+                  {String(idx + 1).padStart(2, '0')}
+                </span>
+                <h3 class="text-[15.5px] font-semibold text-ink tracking-[-0.015em]">
+                  {group.label.split(' · ')[1] ?? group.label}
+                </h3>
+              </div>
+              <p class="text-[12.5px] leading-relaxed text-muted mt-1.5">
+                {group.summary}
+              </p>
+
+              <dl class="mt-4 border-t border-hairline/65 divide-y divide-hairline/55">
+                {group.items.map((item) => (
+                  <div class="py-2.5 space-y-0.5">
+                    <div class="flex items-baseline justify-between gap-3">
+                      <dt class="text-[12px] text-muted">{item.key}</dt>
+                      {item.spec && (
+                        <span class="font-mono text-[10.5px] text-faint shrink-0">{item.spec}</span>
+                      )}
+                    </div>
+                    <dd class="text-[13.5px] text-ink font-medium leading-snug">
+                      {item.value}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </article>
+          ))
+        }
+      </div>
+    </section>
+
+    <!-- 02 · SHELF -->
+    <section class="py-10 sm:py-14" id="shelf-collection" data-reveal>
+      <div class="flex flex-wrap items-end justify-between gap-4 mb-6">
+        <div class="space-y-1.5">
+          <div class="font-mono text-[10.5px] tracking-[0.12em] text-muted">02 · SHELF</div>
+          <h2 class="font-display text-[20px] sm:text-[22px] font-semibold tracking-[-0.02em] text-ink">
+            参考书架
+          </h2>
+          <p class="text-[13px] text-muted">
+            按媒介分类浏览长期参考与声景锚点。
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3" id="shelf-filters">
+          <div class="ui-seg-group" role="group" aria-label="按媒介筛选参考书架">
+            <button type="button" data-sf-cat="ALL" aria-pressed="true" class="ui-seg-btn">
+              <span>全部</span>
+              <span class="ui-seg-count">{SHELF_ITEMS.length}</span>
+            </button>
+            {
+              visibleCategories.map((cat) => (
+                <button
+                  type="button"
+                  data-sf-cat={cat.id}
+                  aria-pressed="false"
+                  class="ui-seg-btn"
+                >
+                  <span>{cat.zh}</span>
+                  <span class="ui-seg-count">{categoryCounts.get(cat.id) ?? 0}</span>
+                </button>
+              ))
+            }
+          </div>
+
+          <div class="flex items-center gap-2 font-mono text-[11px] text-muted">
+            <span>
+              <span id="sf-visible-count" class="text-ink font-medium tabular-nums">
+                {SHELF_ITEMS.length}
+              </span>
+              <span class="text-faint mx-0.5">/</span>
+              <span class="tabular-nums">{SHELF_ITEMS.length}</span>
+            </span>
+            <button
+              type="button"
+              id="sf-reset"
+              class="hidden ui-btn ui-btn--sm ui-btn--ghost"
+            >
+              重置
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div
+        id="shelf-ledger"
+        class="border-y border-hairline/80 divide-y divide-hairline/65"
+      >
+        {
+          SHELF_ITEMS.map((item) => (
+            <article
+              id={item.id.toLowerCase()}
+              data-shelf-row
+              data-category={item.category}
+              class="py-5 sm:py-6 grid grid-cols-1 md:grid-cols-[104px_minmax(0,1fr)_88px] gap-2.5 md:gap-6 items-start"
+            >
+              <div class="flex md:flex-col items-center md:items-start gap-2 md:gap-1 font-mono text-[11px] pt-0.5">
+                <span class="text-muted">{categoryLabelMap.get(item.category) ?? item.category}</span>
+                <span class="text-faint tabular-nums">{item.year}</span>
+              </div>
+
+              <div class="min-w-0">
+                <div class="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+                  <h3 class="text-[16px] font-medium text-ink tracking-[-0.015em]">
+                    {item.title}
+                  </h3>
+                  <span class="text-[12.5px] text-muted">
+                    — {item.creator}
+                  </span>
+                </div>
+                <p class="text-[13.5px] leading-relaxed text-ink-secondary mt-1.5 max-w-[60ch]">
+                  {item.note}
+                </p>
+                {item.tags.length > 0 && (
+                  <div class="mt-2 flex flex-wrap gap-x-3 gap-y-1 font-mono text-[11px] text-muted/85">
+                    {item.tags.map((tag) => (
+                      <span>#{tag}</span>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div class="flex md:justify-end items-center pt-0.5">
+                <span class="font-mono text-[11px] text-muted">
+                  {getStatusLabel(item.status)}
+                </span>
+              </div>
+            </article>
+          ))
+        }
+      </div>
+
+      <div class="mt-8 flex flex-wrap items-center justify-end gap-2 pt-2">
+        <a href="/about#experience" class="ui-btn ui-btn--sm ui-btn--ghost">
+          关于与履历 →
+        </a>
+        <a href="/" class="ui-btn ui-btn--sm">
+          返回首页
+        </a>
+      </div>
+    </section>
+  </div>
+</BaseLayout>
+
+<script>
+  import { playSound } from '@/lib/sound';
+
+  let shelfController: AbortController | null = null;
+
+  function initShelfFilter() {
+    const filterRoot = document.getElementById('shelf-filters');
+    if (!filterRoot) return;
+
+    shelfController?.abort();
+    shelfController = new AbortController();
+    const { signal } = shelfController;
+
+    const validCats = new Set(
+      [...filterRoot.querySelectorAll<HTMLButtonElement>('[data-sf-cat]')].map(
+        (b) => b.dataset.sfCat || 'ALL'
+      )
+    );
+    const params = new URLSearchParams(window.location.search);
+    let activeCat = params.get('cat') || 'ALL';
+    if (!validCats.has(activeCat)) {
+      activeCat = 'ALL';
+    }
+
+    const countEl = document.getElementById('sf-visible-count');
+    const resetBtn = document.getElementById('sf-reset');
+
+    function syncUrl() {
+      const next = new URLSearchParams();
+      if (activeCat !== 'ALL') next.set('cat', activeCat);
+      const q = next.toString();
+      window.history.replaceState(window.history.state, '', q ? `/shelf?${q}` : '/shelf');
+    }
+
+    function applyFilter() {
+      let visible = 0;
+      document.querySelectorAll<HTMLElement>('[data-shelf-row]').forEach((row) => {
+        const match = activeCat === 'ALL' || row.dataset.category === activeCat;
+        row.classList.toggle('hidden', !match);
+        if (match) visible += 1;
+      });
+
+      if (countEl) countEl.textContent = String(visible);
+      resetBtn?.classList.toggle('hidden', activeCat === 'ALL');
+
+      filterRoot?.querySelectorAll<HTMLButtonElement>('[data-sf-cat]').forEach((btn) => {
+        btn.setAttribute('aria-pressed', String(btn.dataset.sfCat === activeCat));
+      });
+    }
+
+    filterRoot.querySelectorAll<HTMLButtonElement>('[data-sf-cat]').forEach((btn) => {
+      btn.addEventListener(
+        'click',
+        () => {
+          activeCat = btn.dataset.sfCat || 'ALL';
+          playSound('tick');
+          syncUrl();
+          applyFilter();
+        },
+        { signal }
+      );
+    });
+
+    resetBtn?.addEventListener(
+      'click',
+      () => {
+        activeCat = 'ALL';
+        playSound('tick');
+        syncUrl();
+        applyFilter();
+      },
+      { signal }
+    );
+
+    applyFilter();
+  }
+
+  document.addEventListener('astro:page-load', initShelfFilter);
+  document.addEventListener('astro:before-swap', () => {
+    shelfController?.abort();
+    shelfController = null;
+  });
+</script>

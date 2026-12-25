@@ -1,0 +1,106 @@
+---
+const themePresets = [
+  { id: 'light', shortLabel: 'TP-7', name: 'Silver（浅色）' },
+  { id: 'dark', shortLabel: '907X', name: 'Matte Black（暗色）' },
+] as const;
+---
+
+<div class="my-8 ui-card rounded-[12px] border border-hairline bg-surface/85 overflow-hidden" data-lab="token-preview">
+  <div class="px-4 py-2.5 border-b border-hairline bg-subtle/70 flex flex-wrap items-center justify-between gap-2 font-mono text-xs">
+    <div class="flex items-center gap-2">
+      <span class="w-2 h-2 rounded-full bg-accent" aria-hidden="true"></span>
+      <span class="font-bold text-ink">LAB EXP. 02 // 三层 Token 实时换肤检查器</span>
+    </div>
+    <span class="text-[11px] text-muted">切换后即刻同步全站亮暗 CSS 变量</span>
+  </div>
+
+  <div class="p-4 sm:p-5 space-y-4">
+    <div class="flex flex-wrap gap-2" role="group" aria-label="切换预览主题">
+      {
+        themePresets.map((preset) => (
+          <button
+            type="button"
+            data-lab-theme={preset.id}
+            aria-pressed="false"
+            class="ui-btn ui-btn--sm font-semibold"
+          >
+            <span>{preset.shortLabel}</span>
+            <span class="opacity-75 font-normal hidden sm:inline">· {preset.name}</span>
+          </button>
+        ))
+      }
+    </div>
+
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 font-mono text-xs" data-lab-swatches>
+      <div class="p-2.5 rounded-[8px] border border-hairline bg-canvas">
+        <div class="w-full h-5 rounded-[4px] border border-border-strong mb-1.5 bg-canvas"></div>
+        <div class="text-[10.5px] text-muted">--bg-canvas</div>
+      </div>
+      <div class="p-2.5 rounded-[8px] border border-hairline bg-canvas">
+        <div class="w-full h-5 rounded-[4px] border border-border-strong mb-1.5 bg-accent"></div>
+        <div class="text-[10.5px] text-muted">--accent</div>
+      </div>
+      <div class="p-2.5 rounded-[8px] border border-hairline bg-canvas">
+        <div class="w-full h-5 rounded-[4px] border border-border-strong mb-1.5 bg-rec"></div>
+        <div class="text-[10.5px] text-muted">--signal-rec</div>
+      </div>
+      <div class="p-2.5 rounded-[8px] border border-hairline bg-canvas">
+        <div class="w-full h-5 rounded-[4px] border border-border-strong mb-1.5 bg-sound"></div>
+        <div class="text-[10.5px] text-muted">--signal-sound</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  import { runApertureTransition } from '@/lib/motion';
+  import { playSound } from '@/lib/sound';
+
+  function initTokenLab() {
+    document.querySelectorAll<HTMLElement>('[data-lab="token-preview"]').forEach((root) => {
+      if (root.dataset.bound === '1') return;
+      root.dataset.bound = '1';
+      const ac = new AbortController();
+
+      function syncActive() {
+        const isDark = document.documentElement.classList.contains('dark');
+        root.querySelectorAll<HTMLButtonElement>('[data-lab-theme]').forEach((btn) => {
+          const active = (btn.dataset.labTheme === 'dark') === isDark;
+          btn.classList.toggle('ui-btn--primary', active);
+          btn.setAttribute('aria-pressed', String(active));
+        });
+      }
+
+      root.querySelectorAll<HTMLButtonElement>('[data-lab-theme]').forEach((btn) => {
+        btn.addEventListener(
+          'click',
+          () => {
+            const nextDark = btn.dataset.labTheme === 'dark';
+            playSound('toggle');
+            runApertureTransition(() => {
+              document.documentElement.classList.toggle('dark', nextDark);
+              try {
+                window.localStorage.setItem('archive-theme', nextDark ? 'dark' : 'light');
+              } catch {}
+              syncActive();
+              window.dispatchEvent(new CustomEvent('archive:theme-change', { detail: { dark: nextDark } }));
+            }, btn);
+          },
+          { signal: ac.signal }
+        );
+      });
+
+      window.addEventListener('archive:theme-change', syncActive, { signal: ac.signal });
+      document.addEventListener(
+        'astro:before-swap',
+        () => {
+          ac.abort();
+        },
+        { once: true }
+      );
+      syncActive();
+    });
+  }
+
+  document.addEventListener('astro:page-load', initTokenLab);
+</script>

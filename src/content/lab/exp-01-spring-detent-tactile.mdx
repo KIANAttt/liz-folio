@@ -1,0 +1,58 @@
+---
+specimenId: "EXP. 01"
+title: "阻尼弹簧与机械棘轮物理实验台"
+subtitle: "二阶弹簧微分方程在微交互位移与棘轮吸附中的离散实现"
+kind: "interaction"
+status: "LIVE"
+date: 2026-12-10
+tags: ["Spring Physics", "KaTeX", "Tactile UI", "Motion"]
+summary: "记录按钮按压、滚轮回弹与卡片入场采用的欠阻尼二阶弹簧模型，支持在线调整刚度 k 与阻尼 c 并即时听取物理反馈。"
+sourceRef: "/writing/b01-tactile-motion-flat-interfaces"
+sourceLabel: "配套文章 B01"
+featured: true
+draft: false
+---
+import Callout from '@/components/mdx/Callout.astro';
+import SpringDamperLab from '@/components/mdx/SpringDamperLab.astro';
+
+在精密仪器界面中，任何机械开关或飞轮的回弹都不应该用线性插值或死板的三次贝塞尔曲线硬套。为了让控件拥有真实的惯性与回弹阻尼，这里使用**二阶线性阻尼弹簧系统**进行实时离散积分。
+
+## 动力学控制方程
+
+系统位移 $x(t)$ 满足经典二阶常微分方程：
+
+$$
+m\ddot{x} + c\dot{x} + kx = 0
+$$
+
+其中 $m$ 为等效质量，$k$ 为弹簧刚度，$c$ 为黏性阻尼系数。当阻尼比 $\zeta = \frac{c}{2\sqrt{mk}} < 1$ 时，系统处于**欠阻尼**（Underdamped）区间，会产生克制而干脆的一次过冲回弹；当 $\zeta \ge 1$ 时则进入临界或过阻尼收敛。
+
+<SpringDamperLab />
+
+<Callout type="tip" title="手感调校经验">
+在按钮或滑块这种高频触控元件上，建议将 $\zeta$ 控制在 `0.68 ~ 0.85` 之间：既保留实体弹簧的紧致回弹感，又不会让操作拖泥带水。
+</Callout>
+
+## 半隐式欧拉积分核心
+
+为了保证高刚度（如 $k = 240$）下在 60Hz/120Hz 屏幕上的数值稳定性，每一帧采用两步半隐式欧拉（Semi-Implicit Euler）子步更新：
+
+```ts title="spring-step.ts"
+export interface SpringState {
+  value: number;
+  velocity: number;
+}
+
+export function stepSpring(
+  state: SpringState,
+  target: number,
+  stiffness = 220,
+  damping = 24,
+  dt = 1 / 120
+): SpringState {
+  const force = -stiffness * (state.value - target) - damping * state.velocity;
+  const velocity = state.velocity + force * dt;
+  const value = state.value + velocity * dt;
+  return { value, velocity };
+}
+```

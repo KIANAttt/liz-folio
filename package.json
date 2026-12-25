@@ -1,0 +1,51 @@
+{
+  "name": "liz07-blog",
+  "type": "module",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "astro": "astro",
+    "check": "ASTRO_TELEMETRY_DISABLED=1 astro check && tsc --noEmit",
+    "lint": "eslint .",
+    "format": "prettier --write \"src/**/*.{ts,astro,css}\" astro.config.mjs scripts/*.mjs",
+    "verify:dist": "node scripts/verify-dist.mjs",
+    "verify": "npm run check && npm run lint && ASTRO_TELEMETRY_DISABLED=1 npm run build && npm run verify:dist",
+    "deploy:gh": "npm run verify && node scripts/deploy-gh-pages.mjs",
+    "deploy:cf": "npm run verify && cf deploy ./dist"
+  },
+  "dependencies": {
+    "@astrojs/mdx": "^4.2.5",
+    "@astrojs/rss": "^4.0.11",
+    "@astrojs/sitemap": "^3.3.0",
+    "@fontsource-variable/doto": "^5.3.1",
+    "@fontsource/instrument-sans": "^5.3.1",
+    "@fontsource/jetbrains-mono": "^5.3.1",
+    "@fontsource/noto-sans-sc": "^5.3.2",
+    "@resvg/resvg-js": "^2.6.2",
+    "@tailwindcss/vite": "^4.1.4",
+    "astro": "^5.7.13",
+    "katex": "^0.19.1",
+    "rehype-katex": "^7.0.1",
+    "remark-math": "^6.0.0",
+    "satori": "^0.67.1",
+    "tailwindcss": "^4.1.4"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.4",
+    "@eslint/js": "^10.0.1",
+    "cf": "^1.4.0",
+    "eslint": "^10.17.0",
+    "eslint-plugin-astro": "^3.2.3",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.3",
+    "prettier-plugin-astro": "^1.1.2",
+    "typescript": "^5.8.3",
+    "typescript-eslint": "^8.75.0"
+  },
+  "overrides": {
+    "@astrojs/language-server": "2.16.0"
+  }
+}

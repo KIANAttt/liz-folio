@@ -1,0 +1,17 @@
+node_modules/
+dist/
+.astro/
+.cloudflare/
+.DS_Store
+.env
+.env.*
+npm-debug.log*
+
+# Local 3D digital assets & Blender masters (keep private, never push)
+*.blend
+*.blend1
+docs/design-handoff/blender-exports/
+docs/design-handoff/blender-previews/
+
+# Internal research & design archive (keep local, do not publish)
+docs/archive/

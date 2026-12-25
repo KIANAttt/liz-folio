@@ -1,0 +1,285 @@
+---
+---
+
+<aside
+  id="hover-preview-card"
+  class="hover-preview-card pointer-events-none fixed z-[60] w-[292px] hidden"
+  aria-hidden="true"
+>
+  <div class="px-4 py-3.5 space-y-1.5">
+    <div class="flex items-center justify-between gap-3 font-mono text-[10px] tracking-[0.09em] uppercase">
+      <span data-hp-badge class="text-accent font-medium shrink-0">
+        REC
+      </span>
+      <span data-hp-meta class="text-faint truncate tabular-nums">ARCHIVE</span>
+    </div>
+
+    <div
+      data-hp-title
+      class="font-sans text-[13.5px] font-semibold leading-[1.4] tracking-[-0.01em] text-ink line-clamp-2"
+    >
+      TITLE
+    </div>
+
+    <p
+      data-hp-summary
+      class="font-sans text-[12px] leading-[1.6] text-ink-secondary line-clamp-2"
+    >
+      SUMMARY
+    </p>
+  </div>
+</aside>
+
+<script>
+  import { getSharedSearchIndex, prefersReducedMotion, type SearchIndexEntry } from '@/lib/motion';
+
+  let previewCleanup: (() => void) | null = null;
+  let lastCardEl: HTMLElement | null = null;
+
+  function normalizeTarget(rawHref: string): { path: string; full: string } {
+    try {
+      const u = new URL(rawHref, window.location.origin);
+      const cleanPath = u.pathname.replace(/\/+$/, '') || '/';
+      return {
+        path: cleanPath,
+        full: `${cleanPath}${u.hash}`,
+      };
+    } catch {
+      return { path: rawHref, full: rawHref };
+    }
+  }
+
+  function findMatch(items: SearchIndexEntry[], href: string): SearchIndexEntry | null {
+    const { path, full } = normalizeTarget(href);
+    const exact = items.find((it) => {
+      if (!it.url) return false;
+      const n = normalizeTarget(it.url);
+      return n.full === full;
+    });
+    if (exact) return exact;
+
+    return (
+      items.find((it) => {
+        if (!it.url) return false;
+        const n = normalizeTarget(it.url);
+        return n.path === path;
+      }) || null
+    );
+  }
+
+  function initHoverPreviewCard() {
+    const card = document.getElementById('hover-preview-card');
+    if (!card || card === lastCardEl) return;
+    lastCardEl = card;
+
+    previewCleanup?.();
+
+    // Skip hover card on coarse touch devices
+    if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) {
+      return;
+    }
+
+    const ac = new AbortController();
+    const { signal } = ac;
+
+    const badgeEl = card.querySelector<HTMLElement>('[data-hp-badge]');
+    const metaEl = card.querySelector<HTMLElement>('[data-hp-meta]');
+    const titleEl = card.querySelector<HTMLElement>('[data-hp-title]');
+    const summaryEl = card.querySelector<HTMLElement>('[data-hp-summary]');
+
+    let intentTimer: number | null = null;
+    let hideTimer: number | null = null;
+    let activeAnchor: HTMLAnchorElement | null = null;
+    let lookupSeq = 0;
+
+    const clearTimers = () => {
+      if (intentTimer) {
+        window.clearTimeout(intentTimer);
+        intentTimer = null;
+      }
+      if (hideTimer) {
+        window.clearTimeout(hideTimer);
+        hideTimer = null;
+      }
+    };
+
+    const hideImmediate = () => {
+      clearTimers();
+      lookupSeq++;
+      activeAnchor = null;
+      card.classList.remove('is-visible');
+      if (prefersReducedMotion()) {
+        card.classList.add('hidden');
+      } else {
+        hideTimer = window.setTimeout(() => {
+          if (!activeAnchor) card.classList.add('hidden');
+        }, 180);
+      }
+    };
+
+    const positionCard = (anchor: HTMLAnchorElement) => {
+      const rect = anchor.getBoundingClientRect();
+      const cardW = card.offsetWidth || 292;
+      const cardH = card.offsetHeight || 116;
+      const margin = 12;
+
+      let left = rect.left + rect.width / 2 - cardW / 2;
+      left = Math.max(margin, Math.min(window.innerWidth - cardW - margin, left));
+
+      let top = rect.top - cardH - 10;
+      let placedBelow = false;
+      if (top < margin) {
+        top = Math.min(window.innerHeight - cardH - margin, rect.bottom + 10);
+        placedBelow = true;
+      }
+
+      card.style.transformOrigin = placedBelow ? 'top center' : 'bottom center';
+      card.style.left = `${Math.round(left)}px`;
+      card.style.top = `${Math.round(top)}px`;
+    };
+
+    const showForAnchor = async (anchor: HTMLAnchorElement) => {
+      const seq = ++lookupSeq;
+      const explicitTitle = anchor.dataset.previewTitle;
+      let badge = anchor.dataset.previewCode || '';
+      let meta = anchor.dataset.previewMeta || '';
+      let title = explicitTitle || '';
+      let summary = anchor.dataset.previewSummary || '';
+
+      if (!title) {
+        const href = anchor.getAttribute('href') || '';
+        const list = await getSharedSearchIndex();
+        if (seq !== lookupSeq || activeAnchor !== anchor || signal.aborted) return;
+        const match = findMatch(list, href);
+        if (!match) return;
+        badge = badge || match.badge || 'REC';
+        meta = meta || match.meta || match.type.toUpperCase();
+        title = match.title;
+        summary = summary || match.summary || match.subtitle || '';
+      }
+
+      if (!title) return;
+      if (badgeEl) badgeEl.textContent = badge || 'REC';
+      if (metaEl) metaEl.textContent = meta || 'ARCHIVE';
+      if (titleEl) titleEl.textContent = title;
+      if (summaryEl) {
+        summaryEl.textContent = summary;
+        summaryEl.classList.toggle('hidden', !summary);
+      }
+
+      if (hideTimer) {
+        window.clearTimeout(hideTimer);
+        hideTimer = null;
+      }
+
+      card.classList.remove('hidden');
+      positionCard(anchor);
+      requestAnimationFrame(() => {
+        if (activeAnchor === anchor && !signal.aborted) {
+          card.classList.add('is-visible');
+        }
+      });
+    };
+
+    const matchTargetAnchor = (target: EventTarget | null): HTMLAnchorElement | null => {
+      const el = target as HTMLElement | null;
+      if (!el) return null;
+      if (el.closest('#cmd-palette')) return null;
+
+      const explicit = el.closest<HTMLAnchorElement>('a[data-hover-preview]');
+      if (explicit) return explicit;
+
+      const proseLink = el.closest<HTMLAnchorElement>('.prose-archive a[href^="/"]');
+      if (proseLink) {
+        const href = proseLink.getAttribute('href') || '';
+        if (href && !href.startsWith('#')) return proseLink;
+      }
+      return null;
+    };
+
+    const scheduleShow = (anchor: HTMLAnchorElement) => {
+      if (anchor === activeAnchor) return;
+      clearTimers();
+      activeAnchor = anchor;
+      intentTimer = window.setTimeout(() => {
+        showForAnchor(anchor);
+      }, 180);
+    };
+
+    document.addEventListener(
+      'pointerover',
+      (e) => {
+        const anchor = matchTargetAnchor(e.target);
+        if (anchor) scheduleShow(anchor);
+      },
+      { passive: true, signal }
+    );
+
+    document.addEventListener(
+      'pointerout',
+      (e) => {
+        if (!activeAnchor) return;
+        const fromAnchor = matchTargetAnchor(e.target);
+        if (fromAnchor === activeAnchor) {
+          const related = matchTargetAnchor(e.relatedTarget);
+          if (related !== activeAnchor) {
+            hideImmediate();
+          }
+        }
+      },
+      { passive: true, signal }
+    );
+
+    document.addEventListener(
+      'focusin',
+      (e) => {
+        const anchor = matchTargetAnchor(e.target);
+        if (anchor) scheduleShow(anchor);
+      },
+      { passive: true, signal }
+    );
+
+    document.addEventListener(
+      'focusout',
+      (e) => {
+        const fromAnchor = matchTargetAnchor(e.target);
+        if (fromAnchor && fromAnchor === activeAnchor) {
+          hideImmediate();
+        }
+      },
+      { passive: true, signal }
+    );
+
+    document.addEventListener('click', hideImmediate, { passive: true, signal });
+    window.addEventListener('scroll', hideImmediate, { passive: true, signal });
+    window.addEventListener('wheel', hideImmediate, { passive: true, signal });
+    window.addEventListener(
+      'keydown',
+      (e) => {
+        if (e.key === 'Escape') hideImmediate();
+      },
+      { signal }
+    );
+
+    previewCleanup = () => {
+      ac.abort();
+      clearTimers();
+      lastCardEl = null;
+      card.classList.remove('is-visible');
+      card.classList.add('hidden');
+    };
+  }
+
+  const hpWin = window as unknown as { __hoverPreviewWired?: boolean };
+  if (!hpWin.__hoverPreviewWired) {
+    hpWin.__hoverPreviewWired = true;
+    document.addEventListener('astro:page-load', initHoverPreviewCard);
+    document.addEventListener('astro:before-swap', () => {
+      previewCleanup?.();
+      lastCardEl = null;
+    });
+  }
+  if (document.readyState !== 'loading') {
+    initHoverPreviewCard();
+  }
+</script>

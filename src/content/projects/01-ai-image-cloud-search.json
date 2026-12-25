@@ -1,0 +1,15 @@
+{
+  "vol": "VOL. 01",
+  "title": "AI Image Cloud Search",
+  "tagline": "零构建 Python + SQLite 多模态图片理解与混合语义检索",
+  "description": "基于单入口 app.py、SQLite 与视觉模型输出描述、标签与 OCR，内置显式状态机与文本 + Embedding 混合排序（0.55 / 0.45）。",
+  "category": "AI / MULTIMODAL",
+  "status": "ACTIVE",
+  "year": "2026",
+  "stack": ["Python", "SQLite", "Multimodal", "Embedding", "HTTPServer"],
+  "artwork": "multimodal-index",
+  "repoUrl": "https://github.com/KIANAttt/ai-image-cloud-search",
+  "demoUrl": "/writing/c02-ai-image-cloud-search-architecture",
+  "featured": true,
+  "order": 1
+}

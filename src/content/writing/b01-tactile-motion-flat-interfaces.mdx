@@ -1,0 +1,68 @@
+---
+title: "扁平界面中的物理触感与阻尼动效"
+subtitle: "如何在克制复古的平面框架里，用键程下陷与程序化微音效建立实体锚点"
+trackId: "DOC. 01"
+side: "B"
+category: "design"
+series: "交互工艺"
+seriesOrder: 1
+pubDate: 2026-10-11
+readingMinutes: 11
+tags: ["Motion", "Web Audio", "Tactile UI", "Craft"]
+summary: "拟物风格容易臃肿，而过度极简的扁平设计又常让人觉得“按在空气上”。本文分享如何只靠 1.5px 描边位移与 Web Audio 合成短脉冲，让平面网页获得机械键盘般的质感。"
+counterStamp: "0604"
+featured: true
+draft: false
+---
+import Callout from '@/components/mdx/Callout.astro';
+import MarginNote from '@/components/mdx/MarginNote.astro';
+import SpringDamperLab from '@/components/mdx/SpringDamperLab.astro';
+
+早期扁平化浪潮曾流行一种极端做法：把所有渐变、阴影和边线全部削掉，按钮只剩下一行孤零零的文字。界面确实干净了，但用户在操作时常常会觉得**心里没底——不知道这行字能不能点、点下去算不算数**。
+
+反过来看，如果我们为了追求“复古机械感”，把页面堆满厚重的高光贴图、塑料反光和写实阴影，界面又会迅速显得陈旧笨重。<MarginNote id="1">好的工业产品设计（如 Dieter Rams 时期的 Braun 或现代 Teenage Engineering）往往非常克制：几何造型高度平面化，只在最关键的操控按键上保留物理行程暗示。</MarginNote>
+
+## 扁平按键的三要素：描边、硬底边与键程
+
+其实不需要一张位图，只用三条 CSS 规则，就能让平面按钮拥有清晰的“可按压感”：
+
+1. **明确的轮廓边界**：`1.5px solid var(--key-border)`，把按钮从纸面背景里利落地切割出来；
+2. **2px 硬投影底边**：`box-shadow: 0 2px 0 var(--key-shadow)`，不模糊、不发散，只给一个极克制的厚度暗示；
+3. **真实的键程下陷**：在 `:active` 时让按钮下移 `2px` 并将底边阴影归零，视觉上正好“把这 2px 行程按实了”。
+
+```css
+.mech-btn {
+  border: 1.5px solid var(--key-border);
+  box-shadow: 0 2px 0 var(--key-shadow);
+  transition:
+    transform 120ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 120ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.mech-btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 0 0 var(--key-shadow);
+}
+```
+
+## 声音是触感延迟感的放大器
+
+视觉形变能解决“眼到手到”，而声音负责补全最后一环“机械确认”。只要 35 毫秒的程序化频率包络，浏览器就能合成比外部 MP3 音频文件更干脆、零网络加载延迟的微动开关声：
+
+```ts
+const osc = ctx.createOscillator();
+const gain = ctx.createGain();
+osc.type = 'triangle';
+osc.frequency.setValueAtTime(640, now);
+osc.frequency.exponentialRampToValueAtTime(145, now + 0.032);
+gain.gain.setValueAtTime(0.13, now);
+gain.gain.exponentialRampToValueAtTime(0.001, now + 0.036);
+```
+
+<SpringDamperLab />
+
+在上方调参器拖动刚度 <em>k</em> 和阻尼 <em>c</em>，当阻尼比 <code>ζ</code> 落在 <code>0.70 ~ 0.85</code> 之间时，按键按下去不会黏滞，回弹也不会来回晃荡——这正是机械微动开关最让人上瘾的甜区。<MarginNote id="2">超过 100ms 的微交互反馈容易让人感到拖拽感；把按键下陷压缩在 80–120ms 内，人脑会将其感知为“即时物理响应”。</MarginNote>
+
+<Callout type="note" title="克制与可关闭原则">
+声音锚点虽然是本博客的性格核心，但必须保证两点：音效时长严格控制在 40–80ms、音量温和不刺耳，并且在顶栏和控制台始终放置一键静音的 <code>SND</code> 物理键。
+</Callout>

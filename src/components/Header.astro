@@ -1,0 +1,850 @@
+---
+import { getActiveNav } from '@/config/site';
+
+interface Props {
+  currentPath: string;
+}
+
+const { currentPath } = Astro.props;
+const navItems = getActiveNav();
+
+const isNavActive = (href: string) => {
+  if (href === '/') return currentPath === '/';
+  return currentPath === href || currentPath.startsWith(`${href}/`);
+};
+---
+
+<div class="site-header-spacer" aria-hidden="true"></div>
+<header
+  id="site-header"
+  data-scrolled="false"
+  data-hidden="false"
+  data-reading-active="false"
+  data-nav-peek="false"
+  class="site-header fixed top-3 sm:top-4 inset-x-0 z-40 px-3 sm:px-6 pointer-events-none"
+>
+  <div class="site-header-dock mx-auto pointer-events-auto overflow-hidden">
+    <div class="site-header-row px-3.5 sm:px-5 flex items-center justify-between md:grid md:grid-cols-[1fr_auto_1fr] md:items-center gap-2">
+      <!-- Left: Unified Liz Folio S1 Shutter-Sweep Kinetic Brand Mark -->
+      <div class="justify-self-start flex items-center min-w-0">
+        <a
+          href="/"
+          class="header-brand-link inline-flex items-center text-ink shrink-0 min-h-[36px] min-w-[44px]"
+          aria-label="Liz Folio 首页"
+        >
+          <svg
+            data-brand-rig
+            height="24"
+            width="67.5"
+            viewBox="0 0 270 96"
+            class="block overflow-visible"
+            aria-hidden="true"
+          >
+            <defs>
+              <clipPath id="hdr-s1-mid">
+                <rect data-brand-mid-rect x="31.8" y="0" width="120" height="96" />
+              </clipPath>
+              <clipPath id="hdr-s1-tail">
+                <rect data-brand-tail-rect x="140.2" y="0" width="140" height="96" />
+              </clipPath>
+            </defs>
+            <path
+              d="M 0 18 H 8.4 V 66.8 L 11.4 67.6 H 31.8 V 76 H 9.2 L 0 66.8 Z"
+              fill="currentColor"
+              fill-rule="evenodd"
+            />
+            <g clip-path="url(#hdr-s1-mid)">
+              <path
+                d="M 0 36 H 8.4 V 76 H 0 Z M 4.2 19.5 A 4.4 4.4 0 1 0 4.2 28.3 A 4.4 4.4 0 1 0 4.2 19.5 Z"
+                fill="currentColor"
+                fill-rule="evenodd"
+                transform="translate(38,0)"
+              />
+              <path
+                d="M 0 36 H 30.5 V 43.2 L 10.6 67.6 H 31 V 76 H 0 V 68.8 L 19.8 44.4 H 0 Z"
+                fill="currentColor"
+                fill-rule="evenodd"
+                transform="translate(53.5,0)"
+              />
+            </g>
+            <g clip-path="url(#hdr-s1-tail)">
+              <g data-brand-tail-grp>
+                <path
+                  d="M 8.4 36 H 26.6 L 35 44.4 V 67.6 L 26.6 76 H 8.4 L 0 67.6 V 44.4 Z M 11.4 44.2 L 8.4 47.2 V 64.8 L 11.4 67.8 H 23.6 L 26.6 64.8 V 47.2 L 23.6 44.2 Z"
+                  fill="currentColor"
+                  fill-rule="evenodd"
+                  transform="translate(142,0)"
+                />
+                <path
+                  d="M 0 21.5 L 3.5 18 H 8.4 V 76 H 0 Z"
+                  fill="currentColor"
+                  fill-rule="evenodd"
+                  transform="translate(184,0)"
+                />
+                <path
+                  d="M 0 36 H 8.4 V 76 H 0 Z M 4.2 19.5 A 4.4 4.4 0 1 0 4.2 28.3 A 4.4 4.4 0 1 0 4.2 19.5 Z"
+                  fill="currentColor"
+                  fill-rule="evenodd"
+                  transform="translate(199.5,0)"
+                />
+                <path
+                  d="M 8.4 36 H 26.6 L 35 44.4 V 67.6 L 26.6 76 H 8.4 L 0 67.6 V 44.4 Z M 11.4 44.2 L 8.4 47.2 V 64.8 L 11.4 67.8 H 23.6 L 26.6 64.8 V 47.2 L 23.6 44.2 Z"
+                  fill="currentColor"
+                  fill-rule="evenodd"
+                  transform="translate(215,0)"
+                />
+              </g>
+            </g>
+            <path
+              data-brand-f
+              d="M 12.2 76 V 52.0 L 20.6 45.2 V 76 Z M 12.2 38.8 V 29.2 L 23.4 18 H 37.8 V 26.4 H 26.2 L 20.6 32.0 V 38.8 H 36.2 V 47.2 H 20.6 L 12.2 47.2 Z M 2.5 38.8 H 13.0 V 47.2 H 2.5 Z"
+              fill="currentColor"
+              fill-rule="evenodd"
+              transform="translate(102,0)"
+            />
+            <circle
+              data-brand-dot
+              cx="0"
+              cy="0"
+              r="4.8"
+              fill="var(--accent)"
+              opacity="1"
+              transform="translate(258,71.2)"
+            />
+          </svg>
+        </a>
+      </div>
+
+      <!-- Center: Locked-Center Drum Morph (Navigation <-> Article Title + Progress Ring) -->
+      <div class="header-center-drum hidden md:grid justify-self-center">
+        <nav
+          aria-label="Primary"
+          data-nav-rail
+          class="header-drum-face header-drum-nav relative flex items-center gap-4 lg:gap-5 font-display text-[13px] font-medium tracking-[-0.01em]"
+        >
+          {
+            navItems.map((item) => {
+              const active = isNavActive(item.href);
+              return (
+                <a
+                  href={item.href}
+                  data-nav-link
+                  data-active={active ? 'true' : 'false'}
+                  class={`relative py-1.5 transition-colors whitespace-nowrap ${
+                    active ? 'text-ink font-semibold' : 'text-muted hover:text-ink'
+                  }`}
+                >
+                  {item.label}
+                </a>
+              );
+            })
+          }
+          <span data-nav-indicator class="nav-slide-indicator" aria-hidden="true"></span>
+        </nav>
+
+        <button
+          type="button"
+          data-header-reading-btn
+          class="header-drum-face header-drum-reading inline-flex items-center gap-2 max-w-[290px] lg:max-w-[360px] px-3 py-1 rounded-full hover:bg-elevated/70 transition-colors cursor-pointer"
+          title="回到文章顶部"
+          aria-label="回到文章顶部"
+        >
+          <svg viewBox="0 0 20 20" class="w-[17px] h-[17px] shrink-0 -rotate-90" aria-hidden="true">
+            <circle cx="10" cy="10" r="7" fill="none" stroke="var(--border-strong)" stroke-opacity="0.35" stroke-width="1.6" />
+            <circle
+              data-header-ring
+              cx="10"
+              cy="10"
+              r="7"
+              fill="none"
+              stroke="var(--accent)"
+              stroke-width="1.6"
+              stroke-linecap="round"
+              stroke-dasharray="43.98"
+              stroke-dashoffset="43.98"
+            />
+          </svg>
+          <span data-header-reading-code class="font-mono text-[10.5px] font-medium text-muted shrink-0 tabular-nums"></span>
+          <span data-header-reading-title class="font-sans text-[12.5px] font-medium text-ink truncate"></span>
+        </button>
+      </div>
+
+      <!-- Right: Minimal Instrument Controls (Theme Aperture + Audio Popover + Command Palette) -->
+      <div class="justify-self-end flex items-center gap-1.5 shrink-0">
+        <button
+          type="button"
+          data-theme-toggle
+          class="header-icon-btn"
+          title="切换 TP-7 银灰亮色 / 907X 哑光黑暗色"
+          aria-label="切换亮暗模式"
+        >
+          <svg data-theme-sun viewBox="0 0 18 18" class="w-[15px] h-[15px]" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" aria-hidden="true">
+            <circle cx="9" cy="9" r="3.1" />
+            <path d="M9 2.1V3.6M9 14.4V15.9M2.1 9H3.6M14.4 9H15.9M4.1 4.1L5.2 5.2M12.8 12.8L13.9 13.9M13.9 4.1L12.8 5.2M5.2 12.8L4.1 13.9" />
+          </svg>
+          <svg data-theme-moon viewBox="0 0 18 18" class="w-[15px] h-[15px] hidden" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M14.4 10.8A5.8 5.8 0 0 1 7.2 3.6a5.8 5.8 0 1 0 7.2 7.2Z" />
+          </svg>
+        </button>
+
+        <button
+          type="button"
+          data-audio-menu-toggle
+          class="header-icon-btn"
+          aria-expanded="false"
+          aria-controls="header-audio-popover"
+          title="背景磁带与系统声音"
+          aria-label="背景磁带与系统声音"
+        >
+          <svg data-audio-icon-idle viewBox="0 0 18 18" class="w-[15px] h-[15px]" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4.2 6.8h2.6l3.4-2.8v10l-3.4-2.8H4.2a.8.8 0 0 1-.8-.8V7.6a.8.8 0 0 1 .8-.8Z" />
+            <path d="M12.6 6.7a3.4 3.4 0 0 1 0 4.6" />
+          </svg>
+          <svg data-audio-icon-muted viewBox="0 0 18 18" class="w-[15px] h-[15px] hidden" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4.2 6.8h2.6l3.4-2.8v10l-3.4-2.8H4.2a.8.8 0 0 1-.8-.8V7.6a.8.8 0 0 1 .8-.8Z" />
+            <path d="m12.3 7.2 3.1 3.6M15.4 7.2l-3.1 3.6" />
+          </svg>
+          <span data-audio-playing-dot class="header-icon-dot opacity-0" aria-hidden="true"></span>
+        </button>
+
+        <button
+          type="button"
+          data-open-palette
+          class="header-kbd-btn"
+          title="打开全局搜索与命令终端 (⌘K)"
+          aria-label="打开搜索与命令面板"
+        >
+          <svg
+            class="w-[14px] h-[14px] md:hidden"
+            viewBox="0 0 18 18"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.6"
+            stroke-linecap="round"
+            aria-hidden="true"
+          >
+            <circle cx="8" cy="8" r="4.8" />
+            <path d="M11.6 11.6 15 15" />
+          </svg>
+          <span class="hidden md:inline">⌘K</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Mobile Horizontal Scroll Nav Strip -->
+    <nav
+      aria-label="Mobile Navigation"
+      class="header-mobile-nav md:hidden border-t border-hairline/70 px-3 py-1 flex items-center gap-3 overflow-x-auto no-scrollbar font-display text-[12.5px] font-medium tracking-[-0.005em]"
+    >
+      {
+        navItems.map((item) => {
+          const active = isNavActive(item.href);
+          return (
+            <a
+              href={item.href}
+              class={`py-1.5 whitespace-nowrap border-b-[1.5px] transition-colors ${
+                active ? 'text-ink font-semibold border-accent' : 'text-muted border-transparent hover:text-ink'
+              }`}
+            >
+              {item.label}
+            </a>
+          );
+        })
+      }
+    </nav>
+  </div>
+</header>
+
+<!-- Flat Hairline Audio Popover (sibling outside <header z-40> so z-index: 60 resolves in root stacking context) -->
+<div
+  id="header-audio-popover"
+  data-open="false"
+  role="region"
+  aria-label="背景磁带与系统声音面板"
+  class="header-audio-popover hidden pointer-events-auto"
+>
+    <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-hairline/80">
+      <div class="flex items-center gap-2 min-w-0">
+        <span data-popover-dot class="header-audio-dot" aria-hidden="true"></span>
+        <span data-popover-code class="font-mono text-[10px] font-semibold tracking-[0.08em] text-muted tabular-nums shrink-0">T01</span>
+        <span data-popover-title class="font-mono text-[11px] font-medium text-ink truncate">TAPE 07</span>
+      </div>
+      <span data-popover-state class="font-mono text-[9.5px] font-semibold tracking-[0.08em] uppercase text-faint shrink-0">IDLE</span>
+    </div>
+
+    <div class="grid grid-cols-[32px_1fr_32px] gap-1.5 pt-2.5">
+      <button
+        type="button"
+        data-popover-prev
+        class="ui-btn ui-btn--sm !px-0"
+        aria-label="上一首磁带"
+        title="上一首"
+      >
+        <svg viewBox="0 0 12 12" class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M8.5 2.5 5 6l3.5 3.5" />
+          <path d="M3 2.5v7" />
+        </svg>
+      </button>
+      <button
+        type="button"
+        data-popover-toggle
+        class="ui-btn ui-btn--sm ui-btn--mono"
+        aria-label="播放或暂停磁带"
+      >
+        <span data-popover-toggle-label>PLAY</span>
+      </button>
+      <button
+        type="button"
+        data-popover-next
+        class="ui-btn ui-btn--sm !px-0"
+        aria-label="下一首磁带"
+        title="下一首"
+      >
+        <svg viewBox="0 0 12 12" class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3.5 2.5 7 6l-3.5 3.5" />
+          <path d="M9 2.5v7" />
+        </svg>
+      </button>
+    </div>
+
+    <div class="mt-2.5 pt-2.5 border-t border-hairline/80 flex items-center justify-between gap-2">
+      <span class="font-mono text-[10px] tracking-[0.06em] uppercase text-muted">系统声音</span>
+      <button
+        type="button"
+        data-sound-toggle
+        data-sound-style="verbose"
+        aria-pressed="true"
+        class="header-audio-sfx-btn"
+      >
+        <span data-sound-led class="header-audio-sfx-led" aria-hidden="true"></span>
+        <span data-sound-label>SOUND ON</span>
+      </button>
+    </div>
+  </div>
+
+<style>
+  @media (max-width: 767px) {
+    .header-mobile-nav {
+      -webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 22px), transparent 100%);
+      mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 22px), transparent 100%);
+      padding-right: 1.5rem;
+    }
+  }
+</style>
+
+<script>
+  import { runApertureTransition } from '@/lib/motion';
+  import { isSoundEnabled, playSound, subscribeSound, toggleSound } from '@/lib/sound';
+  import { getTapePlayer, type TapePlayerState } from '@/lib/tape-player';
+
+  let headerCleanup: (() => void) | null = null;
+  let lastHeaderEl: HTMLElement | null = null;
+
+  function syncHeaderControls() {
+    const sndOn = isSoundEnabled();
+    document.querySelectorAll<HTMLButtonElement>('[data-sound-toggle]').forEach((btn) => {
+      btn.setAttribute('aria-pressed', String(sndOn));
+      const led = btn.querySelector<HTMLElement>('[data-sound-led]');
+      if (led) led.dataset.off = String(!sndOn);
+      const label = btn.querySelector('[data-sound-label]');
+      if (label && btn.dataset.soundStyle === 'verbose') {
+        label.textContent = sndOn ? 'SOUND ON' : 'MUTED';
+      } else if (label) {
+        label.textContent = sndOn ? 'SND' : 'MUTE';
+      }
+    });
+
+    document.querySelectorAll('[data-audio-icon-idle]').forEach((el) => {
+      el.classList.toggle('hidden', !sndOn);
+    });
+    document.querySelectorAll('[data-audio-icon-muted]').forEach((el) => {
+      el.classList.toggle('hidden', sndOn);
+    });
+
+    const isDark = document.documentElement.classList.contains('dark');
+    document.querySelectorAll('[data-theme-sun]').forEach((el) => {
+      el.classList.toggle('hidden', isDark);
+    });
+    document.querySelectorAll('[data-theme-moon]').forEach((el) => {
+      el.classList.toggle('hidden', !isDark);
+    });
+  }
+
+  function bindHeader() {
+    const header = document.getElementById('site-header');
+    if (header && header === lastHeaderEl) return;
+    headerCleanup?.();
+    headerCleanup = null;
+    lastHeaderEl = header;
+    const ac = new AbortController();
+    const { signal } = ac;
+
+    syncHeaderControls();
+
+    const dock = header?.querySelector<HTMLElement>('.site-header-dock') ?? null;
+    const brandRig = header?.querySelector<SVGSVGElement>('[data-brand-rig]') ?? null;
+    const brandMidRect = header?.querySelector<SVGRectElement>('[data-brand-mid-rect]') ?? null;
+    const brandTailRect = header?.querySelector<SVGRectElement>('[data-brand-tail-rect]') ?? null;
+    const brandTailGrp = header?.querySelector<SVGGElement>('[data-brand-tail-grp]') ?? null;
+    const brandF = header?.querySelector<SVGPathElement>('[data-brand-f]') ?? null;
+    const brandDot = header?.querySelector<SVGCircleElement>('[data-brand-dot]') ?? null;
+    const navRail = header?.querySelector<HTMLElement>('[data-nav-rail]') ?? null;
+    const navIndicator = header?.querySelector<HTMLElement>('[data-nav-indicator]') ?? null;
+    const navLinks = header ? [...header.querySelectorAll<HTMLElement>('[data-nav-link]')] : [];
+    const activeLink = navLinks.find((link) => link.dataset.active === 'true') || null;
+    const readingBtn = header?.querySelector<HTMLButtonElement>('[data-header-reading-btn]') ?? null;
+    const readingRing = header?.querySelector<SVGCircleElement>('[data-header-ring]') ?? null;
+    const readingCode = header?.querySelector<HTMLElement>('[data-header-reading-code]') ?? null;
+    const readingTitle = header?.querySelector<HTMLElement>('[data-header-reading-title]') ?? null;
+
+    if (header) {
+      header.dataset.readingActive = 'false';
+      header.dataset.navPeek = 'false';
+    }
+
+    // 1. Always-Visible Fixed Borderless -> Frosted Capsule + S1 Shutter-Sweep Spring Rig
+    const prefersReducedMotion =
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+    const clamp01 = (t: number) => Math.max(0, Math.min(1, t));
+    const easeOutCubic = (t: number) => 1 - Math.pow(1 - clamp01(t), 3);
+    const smoothstep = (t: number) => {
+      const c = clamp01(t);
+      return c * c * (3 - 2 * c);
+    };
+
+    const applyBrandProgress = (rawP: number) => {
+      if (!brandRig || !brandMidRect || !brandTailRect || !brandTailGrp || !brandF || !brandDot) {
+        return;
+      }
+      const p = clamp01(rawP);
+      const ep = easeOutCubic(p);
+      const curW = 270 + (68 - 270) * ep;
+      brandRig.setAttribute('width', (curW * (24 / 96)).toFixed(2));
+      brandRig.setAttribute('viewBox', `0 0 ${curW.toFixed(2)} 96`);
+
+      const fx = 102 + (27.5 - 102) * ep;
+      brandF.setAttribute('transform', `translate(${fx.toFixed(2)},0)`);
+
+      const midRight = Math.max(31.8, fx + 0.4);
+      brandMidRect.setAttribute('width', Math.max(0, midRight - 31.8).toFixed(2));
+
+      const tailShift = -ep * 188;
+      brandTailGrp.setAttribute('transform', `translate(${tailShift.toFixed(2)},0)`);
+      const tailX = fx + 38.2;
+      brandTailRect.setAttribute('x', tailX.toFixed(2));
+      brandTailRect.setAttribute('width', Math.max(0, 260 - tailX).toFixed(2));
+      const tailOp = p > 0.86 ? Math.max(0, 1 - (p - 0.86) / 0.14) : 1;
+      brandTailGrp.setAttribute('opacity', tailOp.toFixed(3));
+
+      // Traveling engineering-orange dot: visible period after "Liz folio·" gliding cleanly into the L/f slot
+      const dotX = 258 + (35.8 - 258) * ep;
+      const dotT = smoothstep(clamp01((p - 0.55) / 0.45));
+      const dotScale = 1.0 - 0.24 * dotT; // r: 4.8 -> 3.65 (fits cleanly inside the 7.9-unit L/f channel)
+      brandDot.setAttribute('opacity', '1');
+      brandDot.setAttribute(
+        'transform',
+        `translate(${dotX.toFixed(2)},71.2) scale(${dotScale.toFixed(3)})`
+      );
+    };
+
+    let brandTarget = 0;
+    let brandP = 0;
+    let brandV = 0;
+    let brandRaf = 0;
+    let brandLastT = 0;
+
+    const stepBrandSpring = (now: number) => {
+      if (!brandLastT) brandLastT = now;
+      const dt = Math.min(0.032, (now - brandLastT) / 1000);
+      brandLastT = now;
+
+      // Softened velvety oiled focus-ring spring (~650ms settle, zero overshoot)
+      const k = 72;
+      const c = 17.5;
+      const force = -k * (brandP - brandTarget) - c * brandV;
+      brandV += force * dt;
+      brandP += brandV * dt;
+
+      if (Math.abs(brandP - brandTarget) < 0.0008 && Math.abs(brandV) < 0.001) {
+        brandP = brandTarget;
+        brandV = 0;
+        brandRaf = 0;
+        brandLastT = 0;
+      } else {
+        brandRaf = window.requestAnimationFrame(stepBrandSpring);
+      }
+
+      applyBrandProgress(brandP);
+    };
+
+    const setBrandTarget = (next: number, immediate = false) => {
+      brandTarget = clamp01(next);
+      if (immediate || prefersReducedMotion) {
+        if (brandRaf) {
+          window.cancelAnimationFrame(brandRaf);
+          brandRaf = 0;
+        }
+        brandLastT = 0;
+        brandP = brandTarget;
+        brandV = 0;
+        applyBrandProgress(brandP);
+        return;
+      }
+      if (!brandRaf) {
+        brandLastT = 0;
+        brandRaf = window.requestAnimationFrame(stepBrandSpring);
+      }
+    };
+
+    let peekAnchorY = window.scrollY;
+    let lastDir: 'up' | 'down' | null = null;
+    let scrollRaf = 0;
+    let popoverOpenScrollY = window.scrollY;
+    let closeAudioPopover = () => {};
+    let checkAudioPopoverOpen = () => false;
+
+    const updateHeaderScroll = (immediate = false) => {
+      if (!header) return;
+      const y = window.scrollY;
+      const isReadingDesktop = header.dataset.readingActive === 'true' && window.innerWidth >= 768;
+
+      if (isReadingDesktop) {
+        header.dataset.scrolled = 'true';
+        header.dataset.hidden = 'false';
+        setBrandTarget(1, immediate);
+
+        if (checkAudioPopoverOpen() && Math.abs(y - popoverOpenScrollY) > 16) {
+          closeAudioPopover();
+        }
+
+        const delta = y - peekAnchorY;
+        const dir: 'up' | 'down' | null = delta > 0 ? 'down' : delta < 0 ? 'up' : lastDir;
+        if (dir && lastDir && dir !== lastDir) {
+          peekAnchorY = y;
+        }
+        lastDir = dir;
+
+        if (peekAnchorY - y > 26) {
+          header.dataset.navPeek = 'true';
+          peekAnchorY = y;
+        } else if (y - peekAnchorY > 18 && !dock?.matches(':hover')) {
+          header.dataset.navPeek = 'false';
+          peekAnchorY = y;
+        }
+        return;
+      }
+
+      setBrandTarget(y / 220, immediate);
+
+      const wasScrolled = header.dataset.scrolled === 'true';
+      const nextScrolled = wasScrolled ? y >= 14 : y > 44;
+      if (nextScrolled !== wasScrolled) {
+        header.dataset.scrolled = String(nextScrolled);
+      }
+      if (checkAudioPopoverOpen() && (nextScrolled !== wasScrolled || Math.abs(y - popoverOpenScrollY) > 16)) {
+        closeAudioPopover();
+      }
+      header.dataset.hidden = 'false';
+      peekAnchorY = y;
+      lastDir = null;
+    };
+
+    const scheduleHeaderScroll = () => {
+      if (scrollRaf) return;
+      scrollRaf = window.requestAnimationFrame(() => {
+        scrollRaf = 0;
+        updateHeaderScroll(false);
+      });
+    };
+
+    updateHeaderScroll(true);
+    window.addEventListener('scroll', scheduleHeaderScroll, { passive: true, signal });
+
+    // 2. Sliding Hairline Nav Indicator
+    const moveIndicator = (target: HTMLElement | null) => {
+      if (!navIndicator || !target) return;
+      navIndicator.style.transform = `translateX(${target.offsetLeft}px)`;
+      navIndicator.style.width = `${target.offsetWidth}px`;
+      navIndicator.style.opacity = '1';
+    };
+
+    const snapIndicatorToActive = () => {
+      if (activeLink) {
+        moveIndicator(activeLink);
+      } else if (navIndicator) {
+        navIndicator.style.opacity = '0';
+      }
+    };
+
+    snapIndicatorToActive();
+    document.fonts?.ready?.then(() => {
+      if (!signal.aborted) snapIndicatorToActive();
+    });
+    window.addEventListener('resize', snapIndicatorToActive, { signal });
+
+    navLinks.forEach((link) => {
+      link.addEventListener('pointerenter', () => moveIndicator(link), { signal });
+      link.addEventListener('focus', () => moveIndicator(link), { signal });
+    });
+    navRail?.addEventListener('pointerleave', snapIndicatorToActive, { signal });
+
+    dock?.addEventListener(
+      'pointerenter',
+      () => {
+        if (header?.dataset.readingActive === 'true') {
+          header.dataset.navPeek = 'true';
+          snapIndicatorToActive();
+        }
+      },
+      { signal }
+    );
+    dock?.addEventListener(
+      'pointerleave',
+      () => {
+        if (header) header.dataset.navPeek = 'false';
+      },
+      { signal }
+    );
+
+    readingBtn?.addEventListener(
+      'click',
+      () => {
+        playSound('tick');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      },
+      { signal }
+    );
+
+    // 3. Control Strip Click Bindings (Theme Aperture + Command Palette)
+    const themeBtn = header?.querySelector<HTMLButtonElement>('[data-theme-toggle]');
+    themeBtn?.addEventListener(
+      'click',
+      () => {
+        const nextDark = !document.documentElement.classList.contains('dark');
+        playSound('toggle');
+        runApertureTransition(() => {
+          document.documentElement.classList.toggle('dark', nextDark);
+          try {
+            window.localStorage.setItem('archive-theme', nextDark ? 'dark' : 'light');
+          } catch {}
+          syncHeaderControls();
+          window.dispatchEvent(new CustomEvent('archive:theme-change', { detail: { dark: nextDark } }));
+        }, themeBtn);
+      },
+      { signal }
+    );
+
+    const paletteBtn = header?.querySelector<HTMLButtonElement>('[data-open-palette]');
+    paletteBtn?.addEventListener(
+      'click',
+      () => {
+        playSound('click');
+        window.dispatchEvent(new CustomEvent('archive:open-palette'));
+      },
+      { signal }
+    );
+
+    // 4. Flat Hairline Audio Popover (Tape Transport + System Sound Toggle)
+    const audioMenuBtn = header?.querySelector<HTMLButtonElement>('[data-audio-menu-toggle]') ?? null;
+    const audioPopover = document.getElementById('header-audio-popover');
+    const audioDot = header?.querySelector<HTMLElement>('[data-audio-playing-dot]') ?? null;
+    const popDot = audioPopover?.querySelector<HTMLElement>('[data-popover-dot]') ?? null;
+    const popCode = audioPopover?.querySelector<HTMLElement>('[data-popover-code]') ?? null;
+    const popTitle = audioPopover?.querySelector<HTMLElement>('[data-popover-title]') ?? null;
+    const popState = audioPopover?.querySelector<HTMLElement>('[data-popover-state]') ?? null;
+    const popToggleBtn = audioPopover?.querySelector<HTMLButtonElement>('[data-popover-toggle]') ?? null;
+    const popToggleLabel = audioPopover?.querySelector<HTMLElement>('[data-popover-toggle-label]') ?? null;
+    const popPrevBtn = audioPopover?.querySelector<HTMLButtonElement>('[data-popover-prev]') ?? null;
+    const popNextBtn = audioPopover?.querySelector<HTMLButtonElement>('[data-popover-next]') ?? null;
+    const sfxToggleBtn = audioPopover?.querySelector<HTMLButtonElement>('[data-sound-toggle]') ?? null;
+    const tape = getTapePlayer();
+
+    const syncAudioUi = (audio: TapePlayerState) => {
+      audioDot?.classList.toggle('opacity-0', !audio.playing);
+      if (popDot) popDot.dataset.playing = String(audio.playing);
+      if (popCode) popCode.textContent = audio.track.code;
+      if (popTitle) popTitle.textContent = audio.track.title;
+      if (popState) popState.textContent = audio.playing ? 'PLAYING' : 'IDLE';
+      if (popToggleLabel) popToggleLabel.textContent = audio.playing ? 'PAUSE' : 'PLAY';
+      if (popToggleBtn) {
+        popToggleBtn.setAttribute('aria-pressed', String(audio.playing));
+      }
+    };
+
+    const positionAudioPopover = () => {
+      if (!audioMenuBtn || !audioPopover) return;
+      const btnRect = audioMenuBtn.getBoundingClientRect();
+      const dockRect = dock?.getBoundingClientRect();
+      const top = Math.round(Math.max(dockRect ? dockRect.bottom : 0, btnRect.bottom) + 8);
+      const right = Math.max(12, Math.round(window.innerWidth - btnRect.right));
+      audioPopover.style.top = `${top}px`;
+      audioPopover.style.right = `${right}px`;
+    };
+
+    const isAudioPopoverOpen = () => audioPopover?.dataset.open === 'true';
+
+    const setAudioPopoverOpen = (open: boolean, restoreFocus = false) => {
+      if (!audioMenuBtn || !audioPopover) return;
+      audioPopover.dataset.open = String(open);
+      audioMenuBtn.setAttribute('aria-expanded', String(open));
+      if (open) {
+        popoverOpenScrollY = window.scrollY;
+        syncAudioUi(tape.getState());
+        syncHeaderControls();
+        positionAudioPopover();
+        audioPopover.classList.remove('hidden');
+        popToggleBtn?.focus({ preventScroll: true });
+      } else {
+        audioPopover.classList.add('hidden');
+        if (restoreFocus) audioMenuBtn.focus({ preventScroll: true });
+      }
+    };
+
+    closeAudioPopover = () => setAudioPopoverOpen(false);
+    checkAudioPopoverOpen = isAudioPopoverOpen;
+
+    const isBlockingModalOpen = () =>
+      Boolean(
+        document.querySelector(
+          '#cmd-palette:not(.hidden), #field-lightbox:not(.hidden), #boot-deck-overlay:not(.hidden), #mobile-toc-drawer:not(.hidden), #lab-mobile-toc-drawer:not(.hidden), #hh-screen-zoom-modal[data-open="true"]'
+        )
+      );
+
+    audioMenuBtn?.addEventListener(
+      'click',
+      (e) => {
+        e.stopPropagation();
+        playSound('click');
+        setAudioPopoverOpen(!isAudioPopoverOpen());
+      },
+      { signal }
+    );
+
+    popToggleBtn?.addEventListener(
+      'click',
+      () => {
+        tape.toggle();
+        playSound('click');
+      },
+      { signal }
+    );
+
+    popPrevBtn?.addEventListener(
+      'click',
+      () => {
+        tape.prev();
+        playSound('tick');
+      },
+      { signal }
+    );
+
+    popNextBtn?.addEventListener(
+      'click',
+      () => {
+        tape.next();
+        playSound('tick');
+      },
+      { signal }
+    );
+
+    sfxToggleBtn?.addEventListener(
+      'click',
+      () => {
+        toggleSound();
+        syncHeaderControls();
+      },
+      { signal }
+    );
+
+    window.addEventListener('archive:open-palette', () => setAudioPopoverOpen(false), { signal });
+    window.addEventListener('field07:open-boot', () => setAudioPopoverOpen(false), { signal });
+
+    document.addEventListener(
+      'pointerdown',
+      (e) => {
+        if (!isAudioPopoverOpen()) return;
+        const target = e.target as Node | null;
+        if (target && (audioPopover?.contains(target) || audioMenuBtn?.contains(target))) return;
+        setAudioPopoverOpen(false);
+      },
+      { signal }
+    );
+
+    document.addEventListener(
+      'keydown',
+      (e) => {
+        if (e.defaultPrevented || e.key !== 'Escape' || !isAudioPopoverOpen()) return;
+        if (isBlockingModalOpen()) return;
+        e.preventDefault();
+        setAudioPopoverOpen(false, true);
+      },
+      { signal }
+    );
+
+    window.addEventListener(
+      'resize',
+      () => {
+        if (isAudioPopoverOpen()) positionAudioPopover();
+      },
+      { signal }
+    );
+
+    const unsubTape = tape.subscribe((audio) => syncAudioUi(audio));
+    const unsubSound = subscribeSound(() => syncHeaderControls());
+    const onSyncControls = () => syncHeaderControls();
+    window.addEventListener('archive:theme-change', onSyncControls, { signal });
+    window.addEventListener(
+      'archive:reading-progress',
+      (e) => {
+        if (!header) return;
+        const detail = (e as CustomEvent<{ active: boolean; ratio: number; code: string; title: string }>).detail;
+        if (!detail) return;
+        const isActive = Boolean(detail.active) && window.innerWidth >= 768;
+        header.dataset.readingActive = String(isActive);
+        if (!isActive) {
+          header.dataset.navPeek = 'false';
+          snapIndicatorToActive();
+        } else {
+          header.dataset.scrolled = 'true';
+          header.dataset.hidden = 'false';
+        }
+        if (readingRing) {
+          const offset = 43.98 * (1 - Math.max(0, Math.min(1, detail.ratio || 0)));
+          readingRing.style.strokeDashoffset = offset.toFixed(2);
+        }
+        if (readingCode && detail.code) readingCode.textContent = detail.code;
+        if (readingTitle && detail.title) readingTitle.textContent = detail.title;
+      },
+      { signal }
+    );
+
+    headerCleanup = () => {
+      if (scrollRaf) {
+        window.cancelAnimationFrame(scrollRaf);
+        scrollRaf = 0;
+      }
+      if (brandRaf) {
+        window.cancelAnimationFrame(brandRaf);
+        brandRaf = 0;
+      }
+      ac.abort();
+      unsubTape();
+      unsubSound();
+      if (audioPopover) {
+        audioPopover.dataset.open = 'false';
+        audioPopover.classList.add('hidden');
+      }
+      if (audioMenuBtn) audioMenuBtn.setAttribute('aria-expanded', 'false');
+    };
+  }
+
+  document.addEventListener('astro:page-load', bindHeader);
+  document.addEventListener('astro:before-swap', () => {
+    headerCleanup?.();
+    headerCleanup = null;
+    lastHeaderEl = null;
+  });
+  if (document.readyState !== 'loading') {
+    bindHeader();
+  }
+</script>

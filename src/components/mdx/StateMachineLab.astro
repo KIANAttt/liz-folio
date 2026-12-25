@@ -1,0 +1,126 @@
+---
+---
+
+<div class="my-8 ui-card rounded-[12px] border border-hairline bg-surface/85 overflow-hidden" data-lab="state-machine">
+  <div class="px-4 py-2.5 border-b border-hairline bg-subtle/70 flex flex-wrap items-center justify-between gap-2 font-mono text-xs">
+    <div class="flex items-center gap-2">
+      <span class="w-2 h-2 rounded-full bg-accent" aria-hidden="true"></span>
+      <span class="font-bold text-ink">LAB DOC. 05 // 有限状态机转移演练台</span>
+    </div>
+    <span class="text-[11px] text-muted">尝试非法触发（例如 LOADING 时直接 PLAY）</span>
+  </div>
+
+  <div class="p-4 sm:p-5 space-y-4">
+    <!-- 4 State Nodes -->
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 font-mono text-xs" data-fsm-nodes>
+      {
+        [
+          { id: 'IDLE', desc: '待机静止' },
+          { id: 'LOADING', desc: '异步拉取中' },
+          { id: 'PLAYING', desc: '磁带走带中' },
+          { id: 'ERROR', desc: '异常待复位' },
+        ].map((st) => (
+          <div
+            data-fsm-node={st.id}
+            class="p-2.5 rounded-[8px] border border-hairline bg-canvas transition-colors"
+          >
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-ink">{st.id}</span>
+              <span data-fsm-led class="w-2 h-2 rounded-full bg-faint"></span>
+            </div>
+            <div class="text-[11px] text-muted mt-1">{st.desc}</div>
+          </div>
+        ))
+      }
+    </div>
+
+    <!-- Trigger Buttons -->
+    <div class="flex flex-wrap items-center gap-2">
+      <button type="button" data-fsm-event="LOAD" class="ui-btn ui-btn--sm ui-btn--mono font-semibold">
+        LOAD()
+      </button>
+      <button type="button" data-fsm-event="RESOLVE" class="ui-btn ui-btn--sm ui-btn--mono font-semibold">
+        RESOLVE()
+      </button>
+      <button type="button" data-fsm-event="FAIL" class="ui-btn ui-btn--sm ui-btn--mono font-semibold">
+        FAIL()
+      </button>
+      <button type="button" data-fsm-event="STOP" class="ui-btn ui-btn--sm ui-btn--mono font-semibold">
+        STOP()
+      </button>
+      <button type="button" data-fsm-event="RESET" class="ui-btn ui-btn--sm ui-btn--mono font-semibold">
+        RESET()
+      </button>
+    </div>
+
+    <!-- Transition Audit Log -->
+    <div class="border border-hairline rounded-[8px] bg-canvas p-3 font-mono text-xs space-y-1">
+      <div class="text-[11px] text-muted">TRANSITION LOG:</div>
+      <div data-fsm-log class="text-ink">
+        [INIT] 初始状态处于 IDLE，等待 LOAD() 事件。
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  import { playSound } from '@/lib/sound';
+
+  const TABLE: Record<string, Record<string, string>> = {
+    IDLE: { LOAD: 'LOADING' },
+    LOADING: { RESOLVE: 'PLAYING', FAIL: 'ERROR' },
+    PLAYING: { STOP: 'IDLE', LOAD: 'LOADING' },
+    ERROR: { RESET: 'IDLE', LOAD: 'LOADING' },
+  };
+
+  function initFsmLab() {
+    document.querySelectorAll<HTMLElement>('[data-lab="state-machine"]').forEach((root) => {
+      if (root.dataset.bound === '1') return;
+      root.dataset.bound = '1';
+
+      let state = 'IDLE';
+      const logEl = root.querySelector<HTMLElement>('[data-fsm-log]');
+
+      function render(msg?: string, rejected = false) {
+        root.querySelectorAll<HTMLElement>('[data-fsm-node]').forEach((node) => {
+          const active = node.dataset.fsmNode === state;
+          node.classList.toggle('border-accent', active);
+          node.classList.toggle('bg-accent-soft', active);
+          node.classList.toggle('text-ink', active);
+          node.classList.toggle('border-hairline', !active);
+          node.classList.toggle('bg-canvas', !active);
+          const led = node.querySelector<HTMLElement>('[data-fsm-led]');
+          if (led) {
+            led.className = `w-2 h-2 rounded-full ${
+              active ? (state === 'ERROR' ? 'bg-rec' : 'bg-accent') : 'bg-faint'
+            }`;
+          }
+        });
+        if (logEl && msg) {
+          logEl.textContent = msg;
+          logEl.className = rejected ? 'text-rec font-semibold' : 'text-ink';
+        }
+      }
+
+      root.querySelectorAll<HTMLButtonElement>('[data-fsm-event]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const ev = btn.dataset.fsmEvent || '';
+          const next = TABLE[state]?.[ev];
+          if (next) {
+            const prev = state;
+            state = next;
+            playSound('latch');
+            render(`[ACCEPTED] ${prev} --(${ev})--> ${next}`);
+          } else {
+            playSound('click');
+            render(`[REJECTED] 状态 ${state} 不允许响应事件 ${ev}（状态保持不变）`, true);
+          }
+        });
+      });
+
+      render();
+    });
+  }
+
+  document.addEventListener('astro:page-load', initFsmLab);
+</script>

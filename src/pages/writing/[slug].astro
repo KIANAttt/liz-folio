@@ -1,0 +1,620 @@
+---
+import { getCollection, render } from 'astro:content';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import CommentsSlot from '@/components/CommentsSlot.astro';
+import CassetteSubscribe from '@/components/subscribe/CassetteSubscribe.astro';
+import ArticleTapeHeader from '@/components/writing/ArticleTapeHeader.astro';
+import ArticleFlipNext from '@/components/writing/ArticleFlipNext.astro';
+import { SITE, getWritingCategoryMeta } from '@/config/site';
+import { estimateReadingMinutes } from '@/lib/reading-time';
+import 'katex/dist/katex.min.css';
+
+export async function getStaticPaths() {
+  const essays = (await getCollection('writing', ({ data }) => !data.draft)).sort(
+    (a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf()
+  );
+  return essays.map((entry, idx) => {
+    const seriesEntries = entry.data.series
+      ? essays
+          .filter((e) => e.data.series === entry.data.series)
+          .sort(
+            (a, b) =>
+              (a.data.seriesOrder ?? 999) - (b.data.seriesOrder ?? 999) ||
+              a.data.pubDate.valueOf() - b.data.pubDate.valueOf()
+          )
+      : [];
+    return {
+      params: { slug: entry.id },
+      props: {
+        entry,
+        prevEntry: idx > 0 ? essays[idx - 1] : null,
+        nextEntry: idx < essays.length - 1 ? essays[idx + 1] : null,
+        seriesEntries,
+      },
+    };
+  });
+}
+
+const { entry, prevEntry, nextEntry, seriesEntries } = Astro.props;
+const { Content, headings } = await render(entry);
+const tocHeadings = headings.filter((h) => h.depth === 2 || h.depth === 3);
+const hasToc = tocHeadings.length >= 2;
+const catMeta = getWritingCategoryMeta(entry.data.category);
+const code = entry.data.trackId || entry.id.slice(0, 4).toUpperCase();
+const readingMinutes = estimateReadingMinutes(entry.body, entry.data.readingMinutes);
+const siteOrigin = Astro.site || SITE.url;
+const articleUrl = new URL(Astro.url.pathname, siteOrigin).toString();
+const ogImage = entry.data.cover || `/og/${entry.id}.png`;
+const articleJsonLd: Record<string, unknown> = {
+  '@type': 'BlogPosting',
+  headline: entry.data.title,
+  description: entry.data.summary,
+  datePublished: entry.data.pubDate.toISOString(),
+  ...(entry.data.updatedDate ? { dateModified: entry.data.updatedDate.toISOString() } : {}),
+  author: {
+    '@type': 'Person',
+    name: SITE.author.name,
+    alternateName: SITE.author.handle,
+    url: new URL('/about', siteOrigin).toString(),
+  },
+  publisher: {
+    '@type': 'Organization',
+    name: SITE.brand,
+    url: new URL('/', siteOrigin).toString(),
+  },
+  image: new URL(ogImage, siteOrigin).toString(),
+  url: articleUrl,
+  mainEntityOfPage: articleUrl,
+  inLanguage: 'zh-CN',
+  articleSection: catMeta.label,
+  keywords: entry.data.tags.join(', '),
+};
+---
+
+<BaseLayout
+  title={`${code} · ${entry.data.title} — ${SITE.brand}`}
+  description={entry.data.summary}
+  ogType="article"
+  ogImage={ogImage}
+  pubDate={entry.data.pubDate}
+  updatedDate={entry.data.updatedDate}
+  tags={entry.data.tags}
+  jsonLd={articleJsonLd}
+  fullBleed
+>
+  <!-- Symmetric 3-Column Centered Editorial Grid (196px | 720px | 196px) -->
+  <div class="w-full max-w-[1272px] mx-auto px-4 sm:px-8 pb-10">
+    <div
+      class={hasToc
+        ? 'grid grid-cols-1 lg:grid-cols-[minmax(0,720px)_196px] lg:justify-center lg:gap-x-10 xl:grid-cols-[196px_minmax(0,720px)_196px] xl:gap-x-12 items-start'
+        : 'w-full max-w-[720px] mx-auto'}
+    >
+      <!-- Row 1 Center Axis: Quiet Borderless Utility Row + Editorial Hero Header -->
+      <div
+        class={hasToc
+          ? 'lg:col-start-1 xl:col-start-2 w-full max-w-[720px] mx-auto lg:mx-0 min-w-0'
+          : 'w-full min-w-0'}
+      >
+        <div class="pt-8 sm:pt-10 pb-7 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2 font-mono text-[11px] text-muted min-w-0">
+            <a
+              href="/writing"
+              class="ui-btn ui-btn--sm ui-btn--ghost ui-btn--mono -ml-2"
+            >
+              <svg
+                width="13"
+                height="13"
+                viewBox="0 0 16 16"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M13 8H3.5M7.5 4L3.5 8l4 4" />
+              </svg>
+              <span>文章</span>
+            </a>
+            <span class="text-hairline" aria-hidden="true">/</span>
+            <span
+              class="font-medium text-ink-secondary tabular-nums"
+              transition:name={`essay-code-${entry.id}`}
+            >
+              {code}
+            </span>
+            <span class="hidden sm:inline text-faint" aria-hidden="true">·</span>
+            <span class="hidden sm:inline text-muted truncate">{catMeta.label}</span>
+          </div>
+
+          <div class="flex items-center gap-1.5 sm:gap-2">
+            <button
+              type="button"
+              id="btn-copy-article-link"
+              class="ui-btn ui-btn--sm ui-btn--ghost ui-btn--mono"
+              title="复制本文链接"
+            >
+              <svg
+                width="13"
+                height="13"
+                viewBox="0 0 16 16"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M6.8 9.2l2.4-2.4M5.4 7.3L4.1 8.6a2.3 2.3 0 0 0 3.25 3.25l1.3-1.3M10.6 8.7l1.3-1.3a2.3 2.3 0 0 0-3.25-3.25l-1.3 1.3" />
+              </svg>
+              <span data-copy-label>复制链接</span>
+            </button>
+            <button
+              type="button"
+              id="btn-focus-reading"
+              data-state="off"
+              class="ui-btn ui-btn--sm ui-btn--mono"
+              aria-pressed="false"
+              title="切换专注阅读模式"
+            >
+              <span
+                data-focus-dot
+                class="w-1.5 h-1.5 rounded-full bg-current opacity-40 transition-opacity"
+                aria-hidden="true"
+              ></span>
+              <span>专注</span>
+            </button>
+          </div>
+        </div>
+
+        <header class="mb-10 pb-9 border-b border-hairline/70 space-y-4">
+          <ArticleTapeHeader
+            code={code}
+            category={entry.data.category}
+            categoryLabel={catMeta.label}
+            series={entry.data.series}
+            readingMinutes={readingMinutes}
+            pubDate={entry.data.pubDate}
+            updatedDate={entry.data.updatedDate}
+          />
+
+          <h1
+            id="article-title"
+            class="font-display text-[28px] sm:text-[36px] font-semibold tracking-[-0.025em] leading-[1.24] text-ink [text-wrap:pretty] [overflow-wrap:anywhere]"
+            transition:name={`essay-title-${entry.id}`}
+          >
+            {entry.data.title}
+          </h1>
+
+          {
+            entry.data.subtitle && (
+              <p class="text-[16px] sm:text-[17.5px] text-ink-secondary leading-[1.68] [text-wrap:pretty]">
+                {entry.data.subtitle}
+              </p>
+            )
+          }
+
+          {
+            entry.data.tags.length > 0 && (
+              <div class="flex flex-wrap items-center gap-1.5 pt-1">
+                {entry.data.tags.map((tag) => (
+                  <a
+                    href={`/writing?tag=${encodeURIComponent(tag)}`}
+                    class="ui-chip !min-h-[24px] !px-2.5 !text-[10.5px]"
+                  >
+                    #{tag}
+                  </a>
+                ))}
+              </div>
+            )
+          }
+
+          {
+            entry.data.cover && (
+              <figure class="w-full pt-2" data-reveal="subtle">
+                <div class="aspect-[16/9] w-full overflow-hidden rounded-[10px] border border-hairline/80 bg-subtle/60 p-1">
+                  <img
+                    src={entry.data.cover}
+                    alt={entry.data.coverAlt || entry.data.title}
+                    class="w-full h-full object-cover rounded-[6px] ring-1 ring-inset ring-black/5 dark:ring-white/10"
+                    onerror="this.classList.add('hidden'); this.nextElementSibling?.classList.remove('hidden');"
+                  />
+                  <div class="hidden w-full h-full rounded-[6px] flex items-center justify-center font-mono text-xs text-muted bg-subtle">
+                    FRAME SIGNAL LOST // {entry.data.coverAlt || entry.data.title}
+                  </div>
+                </div>
+              </figure>
+            )
+          }
+
+        </header>
+      </div>
+
+      <!-- Row 2 Center Axis: Dominant 720px Prose Body + Series + Prev/Next -->
+      <div
+        class={hasToc
+          ? 'lg:col-start-1 lg:row-start-2 xl:col-start-2 w-full max-w-[720px] mx-auto lg:mx-0 min-w-0'
+          : 'w-full min-w-0'}
+      >
+        <article
+          id="article-prose"
+          data-article-code={code}
+          data-article-title={entry.data.title}
+          class="prose-archive w-full min-w-0"
+        >
+          <Content />
+        </article>
+
+        <!-- Calmer Sibling Series Index (when >= 2 articles share a series) -->
+        {
+          seriesEntries.length >= 2 && entry.data.series && (
+            <section class="mt-16" data-reveal="subtle" aria-label={`系列：${entry.data.series}`}>
+              <div>
+                <div class="pb-3 flex items-baseline justify-between gap-3 border-b border-hairline/75">
+                  <div class="min-w-0 flex items-baseline gap-2.5">
+                    <span class="font-mono text-[10.5px] tracking-[0.12em] text-muted shrink-0">系列</span>
+                    <span class="text-[14px] font-medium text-ink truncate">{entry.data.series}</span>
+                  </div>
+                  <span class="font-mono text-[11px] text-muted tabular-nums shrink-0">
+                    共 {seriesEntries.length} 篇
+                  </span>
+                </div>
+                <ol class="divide-y divide-hairline/60">
+                  {seriesEntries.map((item, idx) => {
+                    const isCurrent = item.id === entry.id;
+                    return (
+                      <li>
+                        <a
+                          href={`/writing/${item.id}`}
+                          class:list={[
+                            'py-3 flex items-center justify-between gap-4 text-[13.5px] transition-colors',
+                            isCurrent
+                              ? 'font-medium text-ink'
+                              : 'text-ink-secondary hover:text-ink',
+                          ]}
+                        >
+                          <span class="flex items-center gap-3 min-w-0">
+                            <span class="font-mono text-[11px] text-faint tabular-nums shrink-0">
+                              {String(idx + 1).padStart(2, '0')}
+                            </span>
+                            <span class="truncate">{item.data.title}</span>
+                          </span>
+                          <span class="font-mono text-[10.5px] shrink-0">
+                            {isCurrent ? (
+                              <span class="text-accent font-medium">正在阅读</span>
+                            ) : (
+                              <span class="text-faint">→</span>
+                            )}
+                          </span>
+                        </a>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </div>
+            </section>
+          )
+        }
+
+        <!-- End-of-Article Cassette Flip Navigation -->
+        <ArticleFlipNext
+          prevEntry={
+            prevEntry
+              ? {
+                  id: prevEntry.id,
+                  title: prevEntry.data.title,
+                  trackId: prevEntry.data.trackId,
+                }
+              : null
+          }
+          nextEntry={
+            nextEntry
+              ? {
+                  id: nextEntry.id,
+                  title: nextEntry.data.title,
+                  trackId: nextEntry.data.trackId,
+                }
+              : null
+          }
+        />
+      </div>
+
+      <!-- Row 1-2 Right Wing: Sleek Anodized Reading Meter + Sticky TOC -->
+      {
+        hasToc && (
+          <aside class="hidden lg:block lg:col-start-2 lg:row-start-1 lg:row-span-2 xl:col-start-3 sticky top-28 lg:mt-[184px] space-y-5 focus-dim">
+            <div class="reading-meter">
+              <div class="reading-meter-head">
+                <span>进度</span>
+                <span id="reading-counter" class="reading-meter-value">0000</span>
+              </div>
+              <div class="reading-meter-track">
+                <div id="reading-bar" class="reading-meter-fill" style="width: 0%;"></div>
+              </div>
+            </div>
+
+            <nav aria-label="文章目录" class="space-y-2.5">
+              <div class="ui-section-title">目录</div>
+              <ul class="space-y-1 border-l border-hairline/80 pl-3.5 text-[12.5px]">
+                {tocHeadings.map((h) => (
+                  <li class={h.depth === 3 ? 'pl-2.5' : ''}>
+                    <a
+                      href={`#${h.slug}`}
+                      data-toc-link={h.slug}
+                      class="block py-1 text-muted dark:text-ink-secondary/80 hover:text-ink dark:hover:text-ink transition-colors leading-[1.42]"
+                    >
+                      {h.text}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+
+            <button
+              type="button"
+              id="btn-toc-top"
+              class="ui-btn ui-btn--sm ui-btn--ghost ui-btn--mono -ml-2"
+            >
+              ↑ 回到顶部
+            </button>
+          </aside>
+        )
+      }
+    </div>
+  </div>
+
+  <!-- End-of-Article Cassette Subscribe Deck (Aligned to 720px Center Axis) -->
+  <div class="w-full max-w-[720px] mx-auto px-4 sm:px-8 lg:px-0 pb-6">
+    <CassetteSubscribe variant="compact" />
+  </div>
+
+  <!-- Pluggable Giscus Comments Slot (Aligned to 720px Center Axis) -->
+  <CommentsSlot slug={entry.id} />
+
+  <!-- Mobile Bottom Sheet TOC Trigger & Drawer -->
+  {
+    hasToc && (
+      <>
+        <button
+          type="button"
+          id="mobile-toc-trigger"
+          data-toc-state="visible"
+          class="lg:hidden fixed bottom-4 left-4 z-40 inline-flex items-center gap-1.5 min-h-[38px] px-3.5 rounded-full font-mono text-[11.5px] font-medium bg-surface/88 backdrop-blur-md border border-hairline/90 dark:border-white/12 text-ink shadow-[0_6px_18px_-12px_rgba(17,19,21,0.35)] dark:shadow-[0_8px_24px_-10px_rgba(0,0,0,0.6)] hover:border-border-strong transition-colors cursor-pointer"
+          aria-expanded="false"
+          aria-controls="mobile-toc-drawer"
+        >
+          <span>≡ 目录</span>
+          <span class="opacity-50">·</span>
+          <span id="mobile-toc-pct" class="tabular-nums">0%</span>
+        </button>
+
+        <div
+          id="mobile-toc-drawer"
+          class="lg:hidden fixed inset-0 z-50 hidden items-end bg-black/45 backdrop-blur-[3px]"
+          role="dialog"
+          aria-modal="true"
+          aria-label="文章目录抽屉"
+        >
+          <div class="w-full max-h-[72vh] bg-surface border-t border-hairline rounded-t-[16px] flex flex-col overflow-hidden shadow-2xl">
+            <div class="px-5 py-3.5 border-b border-hairline/80 flex items-center justify-between font-mono text-[11px]">
+              <span class="font-medium text-ink tracking-[0.06em]">INDEX · {code}</span>
+              <button
+                type="button"
+                id="mobile-toc-close"
+                class="ui-btn ui-btn--sm ui-btn--ghost ui-btn--mono"
+              >
+                关闭
+              </button>
+            </div>
+            <nav aria-label="文章目录" class="p-4 overflow-y-auto space-y-1">
+              {tocHeadings.map((h) => (
+                <a
+                  href={`#${h.slug}`}
+                  data-mobile-toc-link={h.slug}
+                  class={`block py-2 px-3 rounded-[8px] text-sm text-ink-secondary hover:bg-active-row hover:text-ink transition-colors ${
+                    h.depth === 3 ? 'pl-7 text-[13px] text-muted' : 'font-medium'
+                  }`}
+                >
+                  {h.text}
+                </a>
+              ))}
+            </nav>
+          </div>
+        </div>
+      </>
+    )
+  }
+</BaseLayout>
+
+<script>
+  import { initMobileTocController } from '@/lib/mobile-toc';
+  import { copyTextToClipboard, enhanceProseContainers } from '@/lib/prose';
+  import { playSound } from '@/lib/sound';
+
+  let articleCleanup: (() => void) | null = null;
+
+  function enhanceArticlePage() {
+    const prose = document.getElementById('article-prose');
+    if (!prose) return;
+
+    articleCleanup?.();
+    const ac = new AbortController();
+    const { signal } = ac;
+
+    // 1 & 2. Enhance Shiki code blocks (language + filename + COPY), tables, figures & heading anchors
+    enhanceProseContainers(prose.parentElement || document);
+
+    // 2b. Copy article link button & TOC back-to-top
+    let linkTimer: number | null = null;
+    const copyLinkBtn = document.getElementById('btn-copy-article-link') as HTMLButtonElement | null;
+    if (copyLinkBtn) {
+      const copyLabel = copyLinkBtn.querySelector<HTMLElement>('[data-copy-label]');
+      copyLinkBtn.addEventListener(
+        'click',
+        async () => {
+          await copyTextToClipboard(window.location.href.split('#')[0]);
+          playSound('click');
+          if (copyLabel) {
+            copyLabel.textContent = '已复制 ✓';
+          } else {
+            copyLinkBtn.textContent = '已复制 ✓';
+          }
+          copyLinkBtn.dataset.copied = 'true';
+          if (linkTimer) window.clearTimeout(linkTimer);
+          linkTimer = window.setTimeout(() => {
+            if (copyLabel) {
+              copyLabel.textContent = '复制链接';
+            } else {
+              copyLinkBtn.textContent = '复制链接';
+            }
+            delete copyLinkBtn.dataset.copied;
+          }, 1500);
+        },
+        { signal }
+      );
+    }
+
+    document.getElementById('btn-toc-top')?.addEventListener(
+      'click',
+      () => {
+        playSound('tick');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      },
+      { signal }
+    );
+
+    // 3. Focus Reading Mode Toggle
+    const focusBtn = document.getElementById('btn-focus-reading') as HTMLButtonElement | null;
+    if (focusBtn) {
+      const focusDot = focusBtn.querySelector<HTMLElement>('[data-focus-dot]');
+      const syncFocusUi = (active: boolean) => {
+        focusBtn.dataset.state = active ? 'on' : 'off';
+        focusBtn.setAttribute('aria-pressed', String(active));
+        if (focusDot) {
+          focusDot.classList.toggle('opacity-100', active);
+          focusDot.classList.toggle('opacity-40', !active);
+        }
+      };
+
+      const initialFocus = document.documentElement.getAttribute('data-reading-mode') === 'focus';
+      syncFocusUi(initialFocus);
+
+      focusBtn.addEventListener(
+        'click',
+        () => {
+          const isFocus = document.documentElement.getAttribute('data-reading-mode') === 'focus';
+          const nextFocus = !isFocus;
+          if (nextFocus) {
+            document.documentElement.setAttribute('data-reading-mode', 'focus');
+          } else {
+            document.documentElement.removeAttribute('data-reading-mode');
+          }
+          syncFocusUi(nextFocus);
+          playSound('toggle');
+        },
+        { signal }
+      );
+    }
+
+    // 4. Reading Meter Progress Counter, Mobile Percentage & Header Reading Drum Morph
+    const counterEl = document.getElementById('reading-counter');
+    const barEl = document.getElementById('reading-bar');
+    const mobPctEl = document.getElementById('mobile-toc-pct');
+    const titleEl = document.getElementById('article-title');
+    const articleCode = prose.dataset.articleCode || '';
+    const articleTitle = prose.dataset.articleTitle || '';
+
+    let readingFrame = 0;
+    const updateReading = () => {
+      readingFrame = 0;
+      const rect = prose.getBoundingClientRect();
+      const pastH1 = Boolean(titleEl && titleEl.getBoundingClientRect().bottom < 74);
+      const total = Math.max(1, prose.scrollHeight - window.innerHeight * 0.65);
+      const passed = Math.max(0, -rect.top + window.innerHeight * 0.2);
+      const ratio = Math.min(1, Math.max(0, passed / total));
+      const pct = Math.round(ratio * 100);
+      if (counterEl) counterEl.textContent = String(Math.round(ratio * 1000)).padStart(4, '0');
+      if (barEl) barEl.style.width = `${pct}%`;
+      if (mobPctEl) mobPctEl.textContent = `${pct}%`;
+
+      window.dispatchEvent(
+        new CustomEvent('archive:reading-progress', {
+          detail: { active: pastH1, ratio, code: articleCode, title: articleTitle },
+        })
+      );
+    };
+
+    const scheduleReading = () => {
+      if (!readingFrame) readingFrame = window.requestAnimationFrame(updateReading);
+    };
+    window.addEventListener('scroll', scheduleReading, { passive: true, signal });
+    window.addEventListener('resize', scheduleReading, { passive: true, signal });
+    // Let all page-load listeners subscribe first, including on history restoration.
+    const proseResize = new ResizeObserver(scheduleReading);
+    proseResize.observe(prose);
+    scheduleReading();
+
+    // 5. Sticky TOC & Mobile TOC active heading tracking
+    const tocLinks = [...document.querySelectorAll<HTMLAnchorElement>('[data-toc-link]')];
+    const mobileTocLinks = [...document.querySelectorAll<HTMLAnchorElement>('[data-mobile-toc-link]')];
+    const headings = tocLinks
+      .map((l) => document.getElementById(l.dataset.tocLink || ''))
+      .filter((h): h is HTMLElement => Boolean(h));
+
+    let observer: IntersectionObserver | null = null;
+    if (headings.length > 0 && 'IntersectionObserver' in window) {
+      observer = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            if (entry.isIntersecting) {
+              const id = entry.target.id;
+              tocLinks.forEach((l) => {
+                const active = l.dataset.tocLink === id;
+                l.classList.toggle('text-ink', active);
+                l.classList.toggle('font-medium', active);
+                l.classList.toggle('text-muted', !active);
+                l.classList.toggle('dark:text-ink-secondary/80', !active);
+              });
+              mobileTocLinks.forEach((l) => {
+                const active = l.dataset.mobileTocLink === id;
+                l.classList.toggle('bg-active-row', active);
+                l.classList.toggle('text-ink', active);
+              });
+            }
+          }
+        },
+        { rootMargin: '-18% 0px -70% 0px' }
+      );
+      headings.forEach((h) => observer?.observe(h));
+    }
+
+    // 6. Mobile Bottom Sheet TOC Drawer + Scroll Auto-Hide / Footer Yield
+    const cleanupMobileToc = initMobileTocController({
+      triggerId: 'mobile-toc-trigger',
+      drawerId: 'mobile-toc-drawer',
+      closeId: 'mobile-toc-close',
+      linkSelector: '[data-mobile-toc-link]',
+    });
+
+    articleCleanup = () => {
+      cleanupMobileToc();
+      ac.abort();
+      observer?.disconnect();
+      proseResize.disconnect();
+      if (linkTimer) window.clearTimeout(linkTimer);
+      if (readingFrame) window.cancelAnimationFrame(readingFrame);
+      document.documentElement.removeAttribute('data-reading-mode');
+      window.dispatchEvent(
+        new CustomEvent('archive:reading-progress', {
+          detail: { active: false, ratio: 0, code: '', title: '' },
+        })
+      );
+    };
+  }
+
+  document.addEventListener('astro:page-load', enhanceArticlePage);
+  document.addEventListener('astro:before-swap', () => {
+    articleCleanup?.();
+    articleCleanup = null;
+  });
+</script>

@@ -1,0 +1,93 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { SITE, getActiveNav } from '@/config/site';
+
+const activeRoutes = getActiveNav();
+---
+
+<BaseLayout title={`404 // ${SITE.brand}`} description="未找到请求的档案轨迹。" noindex>
+  <div class="max-w-[660px] mx-auto px-4 sm:px-8 py-16 sm:py-24">
+    <section
+      data-specular-surface
+      class="ui-card specular-surface overflow-hidden"
+    >
+      <div class="px-6 py-3.5 border-b border-hairline/75 flex items-center justify-between gap-3 font-mono text-[11px] text-muted">
+        <span class="ui-kicker">
+          <span class="ui-kicker-dot" aria-hidden="true"></span>
+          <span>DIAGNOSTIC · {SITE.brand}</span>
+        </span>
+        <span class="tabular-nums text-faint">ERR 404</span>
+      </div>
+
+      <div class="p-6 sm:p-8 space-y-7">
+        <div class="oled-screen p-5 rounded-[8px] space-y-2.5 font-mono">
+          <div class="flex items-center justify-between text-[10px] tracking-[0.14em] text-oled-dim">
+            <span>SIGNAL LOST · ERR 404</span>
+            <span>TRACK MISSING</span>
+          </div>
+          <h1 class="text-base sm:text-lg font-semibold tracking-[0.06em] text-oled-ink">
+            NO RECORD AT REQUESTED TRACK
+          </h1>
+          <div class="text-xs text-oled-dim truncate">
+            PATH: <span id="err-404-path" class="text-oled-ink">/unknown</span>
+          </div>
+        </div>
+
+        <p class="text-[14px] text-ink-secondary leading-[1.74]">
+          目标路径未在当前归档索引中找到，可能已被移动或尚未录入。你可以返回主控首页，或打开全局终端按关键词检索全部记录。
+        </p>
+
+        <div class="flex flex-wrap items-center gap-3">
+          <a href="/" class="ui-btn ui-btn--primary ui-btn--split">
+            <span class="ui-btn-lbl">返回主控首页</span>
+            <span class="ui-btn-slot" aria-hidden="true">
+              <span class="ui-btn-arr ui-btn-arr--left">←</span>
+            </span>
+          </a>
+          <button type="button" id="btn-404-palette" class="ui-btn ui-btn--mono">
+            <span>⌘K 全局搜索</span>
+          </button>
+        </div>
+
+        <div class="pt-6 border-t border-hairline/75 space-y-3">
+          <div class="ui-section-title">ACTIVE CHANNELS</div>
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+            {
+              activeRoutes.map((route) => (
+                <a
+                  href={route.href}
+                  class="px-3.5 py-2.5 border border-hairline/80 bg-canvas/45 hover:border-border-strong hover:bg-elevated rounded-[8px] flex items-center justify-between font-mono text-xs transition-colors"
+                >
+                  <span class="text-ink font-medium">{route.label}</span>
+                  <span class="text-faint text-[10.5px] tabular-nums">{route.code}</span>
+                </a>
+              ))
+            }
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+</BaseLayout>
+
+<script>
+  import { playSound } from '@/lib/sound';
+
+  function init404Page() {
+    const pathEl = document.getElementById('err-404-path');
+    if (pathEl) {
+      pathEl.textContent = window.location.pathname + window.location.search;
+    }
+
+    const paletteBtn = document.getElementById('btn-404-palette');
+    if (paletteBtn && paletteBtn.dataset.bound !== '1') {
+      paletteBtn.dataset.bound = '1';
+      paletteBtn.addEventListener('click', () => {
+        playSound('click');
+        window.dispatchEvent(new CustomEvent('archive:open-palette'));
+      });
+    }
+  }
+
+  document.addEventListener('astro:page-load', init404Page);
+</script>

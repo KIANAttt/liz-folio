@@ -1,0 +1,436 @@
+---
+---
+
+<div
+  id="field-lightbox"
+  class="lb-backdrop fixed inset-0 z-50 hidden items-center justify-center p-4 sm:p-8 bg-black/72 backdrop-blur-[8px]"
+  role="dialog"
+  aria-modal="true"
+  aria-label="影像灯箱查看器"
+>
+  <div class="lb-panel w-full max-w-4xl border border-border-strong/55 bg-surface/96 backdrop-blur-xl rounded-[14px] overflow-hidden shadow-[0_28px_72px_-16px_rgba(0,0,0,0.65)]">
+    <!-- Top Gallery Control Bar -->
+    <div class="px-4 sm:px-5 py-3 border-b border-hairline/75 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-2.5 min-w-0 font-mono text-[11px]">
+        <span id="lb-frame-id" class="font-medium tracking-[0.08em] text-ink shrink-0 whitespace-nowrap">FRAME</span>
+        <span id="lb-meta-sep" class="text-faint hidden sm:inline" aria-hidden="true">·</span>
+        <span id="lb-meta" class="text-muted hidden sm:inline truncate"></span>
+        <span id="lb-counter" class="text-faint tabular-nums tracking-[0.06em] shrink-0 hidden"></span>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <div id="lb-nav-group" class="lb-nav-group hidden" role="group" aria-label="切换影像">
+          <button
+            type="button"
+            id="lb-prev"
+            class="lb-ctrl-btn lb-ctrl-btn--icon"
+            title="上一张 (←)"
+            aria-label="上一张"
+          >
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m15 18-6-6 6-6" />
+            </svg>
+          </button>
+          <span class="lb-nav-divider" aria-hidden="true"></span>
+          <button
+            type="button"
+            id="lb-next"
+            class="lb-ctrl-btn lb-ctrl-btn--icon"
+            title="下一张 (→)"
+            aria-label="下一张"
+          >
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m9 18 6-6-6-6" />
+            </svg>
+          </button>
+        </div>
+
+        <button
+          type="button"
+          id="lb-close"
+          class="lb-ctrl-btn lb-ctrl-btn--close"
+          title="关闭 (ESC)"
+          aria-label="关闭灯箱"
+        >
+          <span>ESC</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Center Frame Container -->
+    <div id="lb-stage" class="p-5 sm:p-8 bg-canvas/85 flex items-center justify-center max-h-[72vh] overflow-auto"></div>
+
+    <!-- Caption Footer -->
+    <div id="lb-footer" class="px-4 sm:px-5 py-3.5 border-t border-hairline/75 bg-surface space-y-1">
+      <div id="lb-title" class="text-[13.5px] font-medium text-ink leading-snug"></div>
+      <div id="lb-caption" class="text-[12.5px] text-ink-secondary leading-relaxed"></div>
+    </div>
+  </div>
+</div>
+
+<style>
+  .lb-backdrop {
+    opacity: 0;
+    transition: opacity 180ms ease;
+  }
+
+  .lb-backdrop.is-open {
+    opacity: 1;
+  }
+
+  .lb-panel {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0) scale(0.975);
+    will-change: transform, opacity;
+    transition:
+      opacity 180ms ease,
+      transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .lb-backdrop.is-open .lb-panel {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+
+  .lb-nav-group {
+    display: inline-flex;
+    align-items: center;
+    border-radius: 6px;
+    border: 1px solid var(--border-hairline);
+    background: color-mix(in srgb, var(--bg-subtle) 70%, transparent);
+    overflow: hidden;
+  }
+
+  .lb-nav-group.hidden {
+    display: none;
+  }
+
+  .lb-nav-divider {
+    width: 1px;
+    height: 14px;
+    background: var(--border-hairline);
+    flex-shrink: 0;
+  }
+
+  .lb-ctrl-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 28px;
+    color: var(--ink-muted);
+    background: transparent;
+    border: 0;
+    cursor: pointer;
+    user-select: none;
+    transition:
+      color 140ms ease,
+      background-color 140ms ease,
+      border-color 140ms ease,
+      transform 90ms ease;
+  }
+
+  .lb-ctrl-btn:hover {
+    color: var(--ink-primary);
+    background: color-mix(in srgb, var(--bg-elevated) 90%, transparent);
+  }
+
+  .lb-ctrl-btn:active {
+    transform: translateY(0.5px);
+  }
+
+  .lb-ctrl-btn:focus-visible {
+    outline: 1.5px solid var(--accent);
+    outline-offset: -1.5px;
+  }
+
+  .lb-ctrl-btn--icon {
+    width: 30px;
+  }
+
+  .lb-ctrl-btn--close {
+    padding: 0 9px;
+    border-radius: 6px;
+    border: 1px solid var(--border-hairline);
+    background: color-mix(in srgb, var(--bg-subtle) 70%, transparent);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    line-height: 1;
+  }
+
+  .lb-ctrl-btn--close:hover {
+    border-color: var(--border-strong);
+    background: var(--bg-elevated);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .lb-backdrop,
+    .lb-panel,
+    .lb-ctrl-btn {
+      transition: none !important;
+    }
+  }
+</style>
+
+<script>
+  import { prefersReducedMotion } from '@/lib/motion';
+  import { playSound } from '@/lib/sound';
+
+  interface LightboxItem {
+    id: string;
+    title: string;
+    caption: string;
+    meta: string;
+    html?: string;
+    src?: string;
+  }
+
+  let items: LightboxItem[] = [];
+  let activeIdx = 0;
+  let lbCloseTimer: number | null = null;
+  let lastFocusedEl: HTMLElement | null = null;
+
+  function getLightboxFocusable(modal: HTMLElement): HTMLElement[] {
+    return [
+      ...modal.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      ),
+    ].filter((el) => el.getClientRects().length > 0);
+  }
+
+  function renderLightbox() {
+    const item = items[activeIdx];
+    if (!item) return;
+
+    const idEl = document.getElementById('lb-frame-id');
+    const metaEl = document.getElementById('lb-meta');
+    const metaSepEl = document.getElementById('lb-meta-sep');
+    const counterEl = document.getElementById('lb-counter');
+    const titleEl = document.getElementById('lb-title');
+    const capEl = document.getElementById('lb-caption');
+    const footerEl = document.getElementById('lb-footer');
+    const stageEl = document.getElementById('lb-stage');
+    const navGroup = document.getElementById('lb-nav-group');
+
+    if (idEl) idEl.textContent = item.id;
+    if (metaEl) metaEl.textContent = item.meta;
+    if (metaSepEl) metaSepEl.classList.toggle('sm:inline', Boolean(item.meta));
+
+    const multi = items.length > 1;
+    if (counterEl) {
+      counterEl.textContent = multi
+        ? `${String(activeIdx + 1).padStart(2, '0')} / ${String(items.length).padStart(2, '0')}`
+        : '';
+      counterEl.classList.toggle('hidden', !multi);
+    }
+    navGroup?.classList.toggle('hidden', !multi);
+
+    if (titleEl) {
+      titleEl.textContent = item.title;
+      titleEl.classList.toggle('hidden', !item.title);
+    }
+    if (capEl) {
+      const showCaption = Boolean(item.caption && item.caption !== item.title);
+      capEl.textContent = showCaption ? item.caption : '';
+      capEl.classList.toggle('hidden', !showCaption);
+    }
+    if (footerEl) {
+      footerEl.classList.toggle('hidden', !item.title && !item.caption);
+    }
+
+    if (stageEl) {
+      stageEl.textContent = '';
+      if (item.src) {
+        const img = document.createElement('img');
+        img.src = item.src;
+        img.alt = item.title;
+        img.className = 'max-h-[62vh] w-auto object-contain rounded-[6px] shadow-[0_8px_28px_-10px_rgba(0,0,0,0.35)]';
+        stageEl.appendChild(img);
+      } else if (item.html) {
+        const wrap = document.createElement('div');
+        wrap.className = 'w-full max-w-[460px]';
+        wrap.innerHTML = item.html;
+        stageEl.appendChild(wrap);
+      }
+    }
+  }
+
+  function closeLightbox(immediate = false) {
+    const modal = document.getElementById('field-lightbox');
+    if (!modal || modal.classList.contains('hidden')) return;
+
+    if (lbCloseTimer) {
+      window.clearTimeout(lbCloseTimer);
+      lbCloseTimer = null;
+    }
+
+    const prevFocus = immediate ? null : lastFocusedEl;
+    lastFocusedEl = null;
+
+    const finalizeHide = () => {
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      if (prevFocus && prevFocus.isConnected) {
+        prevFocus.focus({ preventScroll: true });
+      }
+    };
+
+    modal.classList.remove('is-open');
+    if (immediate || prefersReducedMotion()) {
+      finalizeHide();
+      return;
+    }
+
+    lbCloseTimer = window.setTimeout(() => {
+      lbCloseTimer = null;
+      finalizeHide();
+    }, 185);
+  }
+
+  function openLightbox(nextItems: LightboxItem[], startIdx = 0) {
+    const modal = document.getElementById('field-lightbox');
+    if (!modal || nextItems.length === 0) return;
+
+    if (lbCloseTimer) {
+      window.clearTimeout(lbCloseTimer);
+      lbCloseTimer = null;
+    }
+
+    if (modal.classList.contains('hidden')) {
+      const active = document.activeElement;
+      if (active instanceof HTMLElement && !modal.contains(active)) {
+        lastFocusedEl = active;
+      }
+    }
+
+    items = nextItems;
+    activeIdx = startIdx;
+    renderLightbox();
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+
+    const focusClose = () => {
+      document.getElementById('lb-close')?.focus({ preventScroll: true });
+    };
+
+    if (prefersReducedMotion()) {
+      modal.classList.add('is-open');
+      focusClose();
+    } else {
+      requestAnimationFrame(() => {
+        modal.classList.add('is-open');
+        focusClose();
+      });
+    }
+
+    playSound('shutter');
+  }
+
+  function bindLightbox() {
+    const modal = document.getElementById('field-lightbox');
+    if (!modal) return;
+
+    if (!modal.dataset.bound) {
+      modal.dataset.bound = '1';
+      modal.addEventListener('click', (e) => {
+        if (e.target === modal) closeLightbox();
+      });
+      document.getElementById('lb-close')?.addEventListener('click', () => {
+        playSound('click');
+        closeLightbox();
+      });
+      document.getElementById('lb-prev')?.addEventListener('click', () => {
+        activeIdx = (activeIdx - 1 + items.length) % items.length;
+        playSound('shutter');
+        renderLightbox();
+      });
+      document.getElementById('lb-next')?.addEventListener('click', () => {
+        activeIdx = (activeIdx + 1) % items.length;
+        playSound('shutter');
+        renderLightbox();
+      });
+    }
+
+    // Bind 6x6 photo gallery triggers
+    const photoTriggers = [...document.querySelectorAll<HTMLElement>('[data-photo-lightbox]')];
+    if (photoTriggers.length > 0) {
+      const galleryItems: LightboxItem[] = photoTriggers.map((el) => ({
+        id: el.dataset.frameId || 'FRAME',
+        title: el.dataset.title || '',
+        caption: el.dataset.caption || '',
+        meta: el.dataset.meta || '',
+        html: el.querySelector('[data-frame-visual]')?.innerHTML || '',
+      }));
+      photoTriggers.forEach((el, idx) => {
+        if (el.dataset.lbBound === '1') return;
+        el.dataset.lbBound = '1';
+        el.addEventListener('click', () => openLightbox(galleryItems, idx));
+      });
+    }
+
+    // Bind prose images for zoom-in across Writing / Lab / Daily
+    const proseImgs = [...document.querySelectorAll<HTMLImageElement>('.prose-archive img')];
+    proseImgs.forEach((img, idx) => {
+      if (img.dataset.lbBound === '1') return;
+      img.dataset.lbBound = '1';
+      img.addEventListener('click', () => {
+        const list: LightboxItem[] = proseImgs.map((im, i) => ({
+          id: `FIG.${String(i + 1).padStart(2, '0')}`,
+          title: im.alt || 'Article Figure',
+          caption: im.alt || '',
+          meta: 'ARTICLE FIGURE',
+          src: im.currentSrc || im.src,
+        }));
+        openLightbox(list, idx);
+      });
+    });
+  }
+
+  if (!(window as unknown as { __lbKeysBound?: boolean }).__lbKeysBound) {
+    (window as unknown as { __lbKeysBound?: boolean }).__lbKeysBound = true;
+    window.addEventListener('keydown', (e) => {
+      const modal = document.getElementById('field-lightbox');
+      if (!modal || modal.classList.contains('hidden')) return;
+      const palette = document.getElementById('cmd-palette');
+      if (palette && !palette.classList.contains('hidden')) return;
+      if (e.key === 'Tab') {
+        const focusables = getLightboxFocusable(modal);
+        if (focusables.length > 0) {
+          const first = focusables[0];
+          const last = focusables[focusables.length - 1];
+          const active = document.activeElement as HTMLElement | null;
+          if (e.shiftKey) {
+            if (!active || !modal.contains(active) || active === first) {
+              e.preventDefault();
+              last.focus({ preventScroll: true });
+            }
+          } else if (!active || !modal.contains(active) || active === last) {
+            e.preventDefault();
+            first.focus({ preventScroll: true });
+          }
+        }
+        return;
+      }
+      if (e.key === 'Escape') {
+        if (e.defaultPrevented) return;
+        e.preventDefault();
+        closeLightbox();
+      } else if (e.key === 'ArrowLeft' && items.length > 1) {
+        activeIdx = (activeIdx - 1 + items.length) % items.length;
+        playSound('shutter');
+        renderLightbox();
+      } else if (e.key === 'ArrowRight' && items.length > 1) {
+        activeIdx = (activeIdx + 1) % items.length;
+        playSound('shutter');
+        renderLightbox();
+      }
+    });
+    document.addEventListener('astro:before-swap', () => closeLightbox(true));
+    document.addEventListener('astro:page-load', bindLightbox);
+  }
+
+  if (document.readyState !== 'loading') {
+    bindLightbox();
+  }
+</script>
